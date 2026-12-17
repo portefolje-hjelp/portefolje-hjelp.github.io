@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4, låst til én bestemt utgave
       - name: Installer R
         run: |
           sudo apt-get update -q
@@ -21,7 +21,7 @@ jobs:
       - name: Kontroller og bytt inn ny fil
         run: |
           python3 - <<'PY'
-          import json, os, sys
+          import json, os, re, sys
           n = json.load(open("ny.json")); g = json.load(open("data.json"))
           feil = []
           if not (isinstance(n, list) and n and n[0].get("t") == "meta"): feil.append("ny.json mangler meta")
@@ -29,6 +29,8 @@ jobs:
           if n[0]["dager"][0] != g[0]["dager"][0]: feil.append("første dag har endret seg")
           if len(n[0]["dager"]) < len(g[0]["dager"]): feil.append("færre dager enn før")
           if os.path.getsize("ny.json") < 400000: feil.append("filen er for liten")
+          if any(not re.fullmatch(r"[A-Z0-9_]{1,12}", x["id"]) or x["t"] not in ("fond", "aksje", "rente") for x in n[1:]): feil.append("ukjent id eller type")
+          if [(x["id"], x["navn"]) for x in n[1:]] != [(x["id"], x["navn"]) for x in g[1:]]: feil.append("listen over verdipapirer har endret seg")
           if feil: sys.exit("Stopper: " + "; ".join(feil))
           def uten_tid(x):
               x = json.loads(json.dumps(x)); x[0].pop("hentet", None); x[0].pop("oppdatert", None); return x
