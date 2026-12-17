@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>Hvor skal pengene stå?</title>
+<title>Porteføljehjelp</title>
 <meta name="claude:search" content="Regneverktøy for sparing som fordeler penger mellom sparekonto, rentefond, indeksfond og aksjer på Oslo Børs ut fra hvor mye svingning man tåler. Viser vektene, mulig verdi, krisetest, skatt, fondskostnader og hva du bør kjøpe neste måned. Har en tidsmaskin med lekepenger i fortiden og en prøveportefølje som følger ekte kurser fra i dag. Metodene (CAPM, Markowitz, lik risiko, Black-Litterman) forklares steg for steg.">
 <meta name="description" content="Fordel sparepengene mellom sparekonto, rentefond, indeksfond og aksjer på Oslo Børs, med krisetest, sparemål, kostnadskalkulator, lekepenger og en prøveportefølje med ekte kurser.">
 <style>
@@ -412,7 +412,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
   .mini-assump{grid-template-columns:minmax(0,1fr)}
 }
 </style>
-<script>(function(){var n=/\.github\.io$/i.test(location.hostname)||/[?&]nett=1(&|$)/.test(location.search);if(n)document.documentElement.classList.add("pa-nett");})();</script>
+<script>(function(){var n=/\.github\.io$/i.test(location.hostname)||/[?&]nett=1(&|$)/.test(location.search);if(!n)return;document.documentElement.classList.add("pa-nett");var m=document.createElement("meta");m.httpEquiv="Content-Security-Policy";m.content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";document.head.appendChild(m);})();</script>
 </head>
 <body>
 <div class="wrap">
@@ -424,7 +424,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
         <rect x="3" y="4" width="12" height="6" rx="3" fill="var(--aksje)"/>
       </svg>
       <div>
-        <h1 class="title">Hvor skal pengene stå?</h1>
+        <h1 class="title">Porteføljehjelp</h1>
         <p class="lede">Fordel sparepengene mellom sparekonto, rentefond, indeksfond og aksjer på Oslo Børs, ut fra hvor mye svingning du tåler.</p>
         <p class="trust"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="kun-claude">Det du skriver inn, blir i nettleseren din. Bare «Min portefølje» kan lagres i kontoen din, hvis du vil.</span><span class="kun-nett">Det du skriver inn, blir i nettleseren din. Ingenting sendes noe sted.</span> <button type="button" class="link-btn" data-goto="personvern">Slik beskyttes tallene dine</button></p>
       </div>
@@ -2275,10 +2275,17 @@ function sanitize() {
 }
 // Når siden publiseres på nytt mens den er åpen, settes tallene tilbake
 const hot = window.claude && window.claude.hot;
+// Kursfilen settes inn i siden, så id-er, typer og datoer må ha forventet form. Ellers vises den ikke.
+function okData(a) {
+  const dato = x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  return Array.isArray(a) && a.length > 1 && a[0].t === "meta" && dato(a[0].oppdatert) && a[0].uker.every(dato) && (a[0].dager || []).every(dato)
+    && a.slice(1).every(r => /^[A-Z0-9_]{1,12}$/.test(r.id) && ["fond", "aksje", "rente"].includes(r.t));
+}
 function start(data) {
   if (data && data.S) { S = Object.assign(copy(DEFAULTS), data.S); if (data.H) H = data.H; if (data.L) L = Object.assign(copy(LDEF), data.L); }
   bind(); renderPrivacy(); syncInputs(); route();
   fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(arr => {
+    if (!okData(arr)) throw new Error("data.json har feil form");
     D = M.prepare(arr);
     sanitize(); syncInputs(); renderHoldInputs();
     document.querySelectorAll(".m-date").forEach(e => { e.textContent = dateNo(D.meta.oppdatert); });

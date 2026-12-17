@@ -1,4 +1,4 @@
-/* Regnemotor for «Hvor skal pengene stå?»
+/* Regnemotor for «Porteføljehjelp»
    Rene funksjoner uten nettleser, slik at de kan testes for seg (osascript -l JavaScript).
    Alle avkastninger og svingninger er per år der annet ikke står. Ukedata: 52 uker per år. */
 var Motor = (function () {
