@@ -1,0 +1,2301 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Hvor skal pengene stå?</title>
+<meta name="claude:search" content="Regneverktøy for sparing som fordeler penger mellom sparekonto, rentefond, indeksfond og aksjer på Oslo Børs ut fra hvor mye svingning man tåler. Viser vektene, mulig verdi, krisetest, skatt, fondskostnader og hva du bør kjøpe neste måned. Har en tidsmaskin med lekepenger i fortiden og en prøveportefølje som følger ekte kurser fra i dag. Metodene (CAPM, Markowitz, lik risiko, Black-Litterman) forklares steg for steg.">
+<meta name="description" content="Fordel sparepengene mellom sparekonto, rentefond, indeksfond og aksjer på Oslo Børs, med krisetest, sparemål, kostnadskalkulator, lekepenger og en prøveportefølje med ekte kurser.">
+<style>
+/* Layout: arbeidsark i to kolonner. Tre steg til venstre (følger med når du blar), forslaget til høyre.
+   På mobil: én kolonne, stegene først og en fast oppsummering nederst. */
+:root{
+  --bg:#f1f4f2; --surface:#ffffff; --surface-2:#f6f8f7; --ink:#14201c; --muted:#55645e; --faint:#86938e;
+  --line:#dce3df; --line-2:#c6d0cb; --grid:#e8ecea; --axis:#c2cbc7;
+  --accent:#1b6a57; --accent-hover:#145343; --on-accent:#ffffff; --accent-wash:rgba(27,106,87,.12); --accent-soft:#e3efea;
+  --fond:#257de0; --aksje:#f47230; --spare:#5f6b78; --ref:#a3aeaa; --on-fill:#ffffff;
+  --warn-bg:#fff4dc; --warn-ink:#6b4400; --warn-edge:#ecc472;
+  --tip-shadow:0 6px 24px rgba(20,32,28,.14);
+  --font-display:"Schibsted Grotesk","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1311; --surface:#141c19; --surface-2:#19231f; --ink:#e5ece9; --muted:#9eaba6; --faint:#6f7d78;
+    --line:#24302b; --line-2:#34413c; --grid:#1f2925; --axis:#3b4843;
+    --accent:#5fc3a5; --accent-hover:#82d4ba; --on-accent:#04211a; --accent-wash:rgba(95,195,165,.16); --accent-soft:#183029;
+    --fond:#338ced; --aksje:#e76624; --spare:#6f7b88; --ref:#56635e; --on-fill:#ffffff;
+    --warn-bg:#2a2311; --warn-ink:#f0cf8c; --warn-edge:#6b5525;
+    --tip-shadow:0 6px 24px rgba(0,0,0,.5);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1311; --surface:#141c19; --surface-2:#19231f; --ink:#e5ece9; --muted:#9eaba6; --faint:#6f7d78;
+  --line:#24302b; --line-2:#34413c; --grid:#1f2925; --axis:#3b4843;
+  --accent:#5fc3a5; --accent-hover:#82d4ba; --on-accent:#04211a; --accent-wash:rgba(95,195,165,.16); --accent-soft:#183029;
+  --fond:#338ced; --aksje:#e76624; --spare:#6f7b88; --ref:#56635e; --on-fill:#ffffff;
+  --warn-bg:#2a2311; --warn-ink:#f0cf8c; --warn-edge:#6b5525;
+  --tip-shadow:0 6px 24px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1220px;margin:0 auto;padding-block:20px 104px}
+h1,h2,h3{font-family:var(--font-display);letter-spacing:-.012em;text-wrap:balance;margin:0;line-height:1.15}
+p{margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num-tab{font-variant-numeric:tabular-nums}
+
+/* Topp */
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px;padding-block:6px 20px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:14px;align-items:flex-start;min-width:0;flex:1 1 420px}
+.mark{width:36px;height:36px;flex:none;margin-top:3px}
+.title{font-size:clamp(1.65rem,1.2rem + 1.7vw,2.4rem);font-weight:800}
+.lede{margin-top:.4rem;color:var(--muted);max-width:60ch}
+.tabs{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:4px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tab{white-space:nowrap;text-decoration:none;color:var(--muted);font-weight:600;font-size:.9rem;padding:8px 15px;border-radius:999px}
+.tab:hover{color:var(--ink)}
+.tab[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+
+/* Arbeidsark */
+.sheet{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:24px;align-items:start}
+.steps{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;overscroll-behavior:contain}
+.step{padding:18px 18px 20px;display:grid;gap:14px}
+.step + .step{border-top:1px solid var(--line)}
+.step-head{display:flex;align-items:center;gap:10px}
+.num{width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 .85rem/1 var(--font-display);flex:none}
+.step h2{font-size:1.08rem;font-weight:700}
+.field{display:grid;gap:6px;min-width:0}
+.lbl{font-size:.85rem;font-weight:600;color:var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lbl output{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.sub-lbl{font-size:.74rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.money{display:flex;align-items:center;gap:8px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);padding:0 12px}
+.money:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}
+.money input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:600 1.05rem/1 var(--font-body);padding:11px 0;font-variant-numeric:tabular-nums}
+.money span{color:var(--muted);font-weight:500}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0}
+.toggle{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.toggle button{border:0;background:transparent;color:var(--muted);font:600 .84rem/1.25 var(--font-body);padding:8px 6px;border-radius:8px;cursor:pointer}
+.toggle button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line-2);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font:600 .84rem/1.15 var(--font-body);cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.profile-desc{font-size:.88rem;color:var(--muted)}
+.profile-desc b{color:var(--ink)}
+.funds{display:grid;gap:8px}
+.fund{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;text-align:left;border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;background:var(--surface);cursor:pointer;color:var(--ink);font:inherit}
+.fund:hover{border-color:var(--accent)}
+.fund[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.fund .box{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line-2);grid-row:span 2;margin-top:2px;display:grid;place-items:center;background:var(--surface)}
+.fund .box svg{width:12px;height:12px;visibility:hidden}
+.fund[aria-pressed="true"] .box{background:var(--accent);border-color:var(--accent)}
+.fund[aria-pressed="true"] .box svg{visibility:visible}
+.fund b{font-weight:600;font-size:.92rem}
+.fund small{color:var(--muted);font-size:.79rem;line-height:1.35}
+.stock-chips{display:flex;flex-wrap:wrap;gap:6px}
+.schip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line-2);background:var(--surface-2);border-radius:999px;padding:3px 3px 3px 11px;font-size:.84rem;font-weight:600}
+.schip button{border:0;background:transparent;color:var(--muted);width:24px;height:24px;border-radius:50%;cursor:pointer;font:600 1rem/1 var(--font-body);display:grid;place-items:center}
+.schip button:hover{background:var(--line);color:var(--ink)}
+select{width:100%;min-width:0;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);font:500 .92rem/1.2 var(--font-body);padding:10px 12px}
+select:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--accent-wash)}
+.hint{font-size:.8rem;color:var(--muted);line-height:1.45}
+.link-btn{background:none;border:0;padding:0;color:var(--accent);font:600 .88rem/1.35 var(--font-body);cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;justify-self:start}
+.link-btn:hover{color:var(--accent-hover)}
+.btn{border:0;background:var(--accent);color:var(--on-accent);font:600 .92rem/1.2 var(--font-body);padding:11px 16px;border-radius:10px;cursor:pointer;justify-self:start}
+.btn:hover{background:var(--accent-hover)}
+.btn-2{border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font:600 .88rem/1.2 var(--font-body);padding:9px 14px;border-radius:10px;cursor:pointer;justify-self:start}
+.btn-2:hover{border-color:var(--accent)}
+.answer{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:.9rem}
+.answer strong{font-size:1.15rem;display:block;font-variant-numeric:tabular-nums}
+
+/* Personvern */
+.trust{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-top:10px;font-size:.84rem;color:var(--muted)}
+.trust svg{width:16px;height:16px;color:var(--accent);flex:none}
+.trust .link-btn{font-size:.84rem}
+.privacy{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:12px 14px}
+.privacy-head{display:flex;gap:10px;align-items:flex-start}
+.privacy-head svg{width:20px;height:20px;flex:none;color:var(--accent);margin-top:1px}
+.privacy-head b{display:block;font-size:.9rem}
+.privacy-head p{font-size:.8rem;color:var(--muted);line-height:1.45}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;font-weight:600;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px;margin:2px 0 0;flex:none}
+.privacy-status{font-size:.8rem;color:var(--accent);font-weight:600}
+.method-main{display:grid;gap:18px;min-width:0}
+
+/* Risikotest */
+.test{display:grid;gap:14px;border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)}
+.test fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
+.test legend{font-weight:600;font-size:.88rem;margin-bottom:4px;padding:0}
+.test label{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;cursor:pointer}
+.test input{accent-color:var(--accent);margin-top:3px}
+.test-res{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px;font-size:.9rem}
+
+/* Resultater */
+.results{display:grid;gap:18px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;min-width:0}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.card-head > div{min-width:0}
+.eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.card h2{font-size:1.28rem;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:5px 11px;font-size:.8rem;font-weight:700;background:var(--accent-soft);color:var(--accent)}
+.lead-card{border-color:var(--line-2);box-shadow:0 1px 2px rgba(20,32,28,.05),0 10px 30px -18px rgba(20,32,28,.25)}
+.empty{color:var(--muted);padding:24px 0}
+
+.segbar{display:flex;gap:2px;height:30px}
+.seg{display:flex;align-items:center;padding:0 9px;color:var(--on-fill);font:700 .8rem/1 var(--font-body);border-radius:4px;min-width:0;white-space:nowrap;overflow:visible}
+.seg-legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:.86rem}
+.seg-legend span{display:inline-flex;align-items:center;gap:7px}
+.seg-legend b{font-weight:600}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.c-spare{background:var(--spare)} .c-fond{background:var(--fond)} .c-aksje{background:var(--aksje)}
+
+.pos{margin-top:18px}
+.pos-row{display:grid;grid-template-columns:minmax(0,1fr) 150px 116px 104px 84px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pos-head{font-size:.7rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);border-top:0;padding-block:0 8px}
+.pos .r{text-align:right;font-variant-numeric:tabular-nums}
+.pos-name{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.pos-name .sw{margin-top:6px}
+.pos-name b{display:block;font-weight:600;overflow-wrap:anywhere}
+.pos-name small{color:var(--muted);font-size:.78rem}
+.share{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:8px;align-items:center}
+.share .track{height:8px}
+.share .fill{height:8px;border-radius:0 4px 4px 0;min-width:2px}
+.pos-mob{display:none;color:var(--muted);font-size:.82rem;grid-column:1 / -1;margin-top:-4px;font-variant-numeric:tabular-nums}
+
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-edge);border-radius:10px;padding:10px 12px;font-size:.86rem;margin-top:14px}
+.note svg{flex:none;width:18px;height:18px;margin-top:1px}
+.plain-note{font-size:.86rem;color:var(--muted);margin-top:14px}
+
+.hero-num{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin-bottom:4px}
+.hero-val{font:650 clamp(2.2rem,1.5rem + 2.6vw,3.3rem)/1.05 var(--font-body);letter-spacing:-.025em}
+.hero-sub{color:var(--muted);font-size:.92rem}
+.hero-sub b{color:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.k-band{width:14px;height:10px;border-radius:2px;background:var(--accent);opacity:.22}
+.k-line{width:16px;height:2px;border-radius:1px;background:var(--accent)}
+.k-inv{width:16px;height:2px;border-radius:1px;background:var(--ref)}
+.k-goal{width:16px;height:0;border-top:2px dashed var(--ink)}
+.k-dot{width:10px;height:10px;border-radius:50%}
+.k-ring{width:12px;height:12px;border-radius:50%;border:2px solid var(--accent)}
+
+.chart{position:relative;min-width:0}
+.chart svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.chart svg:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.chart .grid{stroke:var(--grid);stroke-width:1}
+.chart .axis{stroke:var(--axis);stroke-width:1}
+.chart .tick{fill:var(--muted);font:500 11px var(--font-body);font-variant-numeric:tabular-nums}
+.chart .band{fill:var(--accent);fill-opacity:.15}
+.chart .med{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .inv{fill:none;stroke:var(--ref);stroke-width:1.5}
+.chart .goal{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4}
+.chart .goal-t{fill:var(--ink);font:600 11px var(--font-body)}
+.chart .xhair{stroke:var(--line-2);stroke-width:1}
+.chart .dot-acc{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.chart .front{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.chart .cal{stroke:var(--accent);stroke-width:1.5}
+.chart .lab{fill:var(--ink);font:600 11px var(--font-body)}
+.chart .lab-m{fill:var(--muted);font:500 11px var(--font-body)}
+.chart .guide{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:9px;padding:9px 11px;font-size:.8rem;box-shadow:var(--tip-shadow);min-width:170px;max-width:260px;z-index:5}
+.tip-h{color:var(--muted);font-size:.74rem;font-weight:600;margin-bottom:5px}
+.tip-row{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.tip-row b{font-variant-numeric:tabular-nums;font-weight:700}
+.tip-row i{width:12px;height:2px;border-radius:1px;flex:none}
+
+.stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:11px 13px;min-width:0}
+.stat .s-l{font-size:.76rem;color:var(--muted);font-weight:600}
+.stat .s-v{font-size:1.2rem;font-weight:650;letter-spacing:-.01em;margin-top:2px}
+.stat .s-s{font-size:.76rem;color:var(--muted)}
+.stats4{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+.crisis{display:grid;gap:16px}
+.cr{display:grid;gap:6px}
+.cr-head{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.cr-head b{font-weight:650}
+.cr-head span{color:var(--muted);font-size:.82rem}
+.cr-line{display:grid;grid-template-columns:118px minmax(0,1fr) 128px;gap:10px;align-items:center;font-size:.84rem}
+.cr-line .who{color:var(--muted)}
+.cr-bar{height:10px;border-radius:0 4px 4px 0;min-width:2px;background:var(--accent)}
+.cr-bar.ref{background:var(--ref)}
+.cr-val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cr-val b{font-weight:650}
+
+.tbl-wrap{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+tr.hl td{font-weight:650}
+td small{color:var(--muted);font-weight:500}
+.verdict{margin-top:12px;font-size:.92rem}
+
+details.card{padding:0}
+details.card > summary{list-style:none;cursor:pointer;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+details.card > summary::-webkit-details-marker{display:none}
+details.card > summary .chev{width:20px;height:20px;flex:none;transition:transform .2s}
+details.card[open] > summary .chev{transform:rotate(180deg)}
+.det-body{padding:0 20px 20px;display:grid;gap:16px;min-width:0}
+.assump{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.assump label{font-size:.76rem;font-weight:600;color:var(--muted);display:grid;gap:4px}
+.assump input,.assump select{width:100%;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:600 .92rem/1 var(--font-body);padding:8px 9px;font-variant-numeric:tabular-nums}
+.front-out{font-size:.92rem}
+.front-out b{font-variant-numeric:tabular-nums}
+
+/* Sjekk det du eier */
+.hold-row{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:6px 8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.hold-row select{grid-column:1;grid-row:1}
+.hold-row .x-btn{grid-column:2;grid-row:1}
+.hold-row .money{grid-column:1 / -1}
+.hold-row .money input{padding:9px 0;font-size:.95rem}
+.hold-row select{padding:9px 10px;font-size:.88rem}
+.x-btn{border:1px solid var(--line);background:var(--surface);color:var(--muted);width:36px;height:38px;border-radius:9px;cursor:pointer;font:600 1.1rem/1 var(--font-body)}
+.x-btn:hover{color:var(--ink);border-color:var(--line-2)}
+.ex-badge{display:inline-flex;align-items:center;gap:6px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-edge);border-radius:999px;padding:3px 10px;font-size:.76rem;font-weight:700;justify-self:start}
+.row-btns{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.rc{display:grid;gap:12px}
+.rc-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;align-items:center}
+.rc-name{font-weight:600;font-size:.88rem;min-width:0;overflow-wrap:anywhere}
+.rc-name small{display:block;color:var(--muted);font-weight:500;font-size:.76rem}
+.rc-bars{display:grid;gap:4px}
+.rc-bar{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:.8rem;font-variant-numeric:tabular-nums}
+.rc-bar .fill{height:8px;border-radius:0 4px 4px 0;min-width:2px}
+.rc-bar .r{text-align:right}
+
+/* Slik regner vi */
+.method{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.prose{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,36px);min-width:0}
+.prose h2{font-size:1.5rem;margin-bottom:10px}
+.prose h3{font-size:1.08rem;margin:26px 0 8px}
+.prose p,.prose li{max-width:68ch;color:var(--ink)}
+.prose p + p{margin-top:10px}
+.prose ul{padding-left:1.2em;margin:8px 0}
+.prose li + li{margin-top:5px}
+.formula{font:600 1rem/1.4 var(--font-body);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;max-width:68ch}
+.aside-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:grid;gap:12px;position:sticky;top:16px}
+.aside-card dl{margin:0;display:grid;gap:10px}
+.aside-card dt{font-size:.74rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.aside-card dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+
+.foot{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between}
+
+.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.bottombar p{font-size:.84rem;line-height:1.3;min-width:0}
+.bottombar b{font-variant-numeric:tabular-nums}
+.bottombar .btn{padding:10px 14px;flex:none}
+
+.loading{display:grid;place-items:center;min-height:240px;color:var(--muted)}
+
+@media (max-width:1060px){ .pos-row{grid-template-columns:minmax(0,1fr) 130px 104px 92px 76px} .assump{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:920px){
+  .sheet{grid-template-columns:minmax(0,1fr)}
+  .steps{position:static;max-height:none;overflow:visible}
+  .method{grid-template-columns:minmax(0,1fr)}
+  .aside-card{position:static}
+}
+@media (min-width:921px){ .bottombar{display:none!important} }
+@media (max-width:640px){
+  .card{padding:16px}
+  .pos-row{grid-template-columns:minmax(0,1fr) 110px;gap:4px 10px}
+  .pos-row > .r.d{display:none}
+  .pos-head{display:none}
+  .pos-mob{display:block;padding-left:20px}
+  .stats3,.stats4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats3:not(.stats4) .stat:first-child{grid-column:1 / -1}
+  .cr-line{grid-template-columns:84px minmax(0,1fr) 92px}
+  .cr-line .kr-loss{display:none}
+  .rc-row{grid-template-columns:minmax(0,1fr)}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border-radius:12px}
+  .tab{white-space:normal;text-align:center;padding:8px 4px;font-size:.8rem;line-height:1.2;border-radius:9px;display:flex;align-items:center;justify-content:center}
+  table{font-size:.8rem}
+  th,td{padding:8px 5px}
+  th{white-space:normal;font-size:.62rem;letter-spacing:.04em}
+  td:first-child{white-space:normal;min-width:118px}
+  #r-compare th:nth-child(3),#r-compare td:nth-child(3){display:none}
+}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
+[hidden]{display:none!important}
+
+/* ---- Nytt i versjon 3 ---- */
+.top-right{display:grid;gap:10px;justify-items:end}
+.modeswitch{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px;min-width:220px}
+.modeswitch button{border:0;background:transparent;color:var(--muted);font:600 .86rem/1.2 var(--font-body);padding:8px 14px;border-radius:999px;cursor:pointer;min-height:36px}
+.modeswitch button[aria-checked="true"]{background:var(--accent);color:var(--on-accent)}
+.simple .adv{display:none!important}
+.adv-tag{display:inline-block;font-size:.66rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.toggle3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.chips-row{display:flex;flex-wrap:wrap;gap:6px}
+.switch{display:flex;gap:8px;align-items:center;font-size:.86rem;font-weight:600;cursor:pointer}
+.switch input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+.switches{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0 8px}
+.c-rente{background:var(--rente)}
+:root{--rente:#8a5cc7}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--rente:#a27ee0}}
+:root[data-theme="dark"]{--rente:#a27ee0}
+.pos-row{grid-template-columns:minmax(0,1fr) 128px 128px 104px 88px}
+.share .fill.risk{background:var(--accent)!important}
+.why{font-size:.78rem;color:var(--muted);margin-top:2px}
+.views{display:grid;gap:8px}
+.view-row{display:grid;grid-template-columns:minmax(0,1fr) 86px 36px;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface-2)}
+.view-row select,.view-row input{font-size:.86rem;padding:8px}
+.view-row input{width:100%;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:600 .9rem/1 var(--font-body)}
+.view-row .chips{grid-column:1 / -1}
+.view-row .chip{padding:5px 10px;font-size:.78rem}
+.mini-assump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mini-assump label{font-size:.76rem;font-weight:600;color:var(--muted);display:grid;gap:4px}
+.mini-assump input,.mini-assump select{width:100%;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:600 .9rem/1 var(--font-body);padding:8px 9px}
+.k-lineb{width:16px;height:2px;border-radius:1px;display:inline-block}
+.chart .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .ln.thin{stroke-width:1.5}
+.chart .zero{stroke:var(--axis);stroke-dasharray:3 3}
+.chart .crisis-band{fill:var(--warn-edge);fill-opacity:.18}
+.wf-table td:first-child{white-space:normal}
+.big-row{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+.gain-pos{color:var(--accent)} .gain-neg{color:#c4462f}
+:root[data-theme="dark"] .gain-neg{color:#f08a74}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .gain-neg{color:#f08a74}}
+.timebar{display:flex;flex-wrap:wrap;gap:8px}
+.timebar .btn-2{min-height:40px}
+.datebig{font:700 1.35rem/1.15 var(--font-display)}
+.trade{display:grid;gap:8px}
+.trade-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.trade-btns .btn,.trade-btns .btn-2{justify-self:stretch;text-align:center;min-height:42px}
+.log{display:grid;gap:4px;font-size:.82rem;color:var(--muted);max-height:220px;overflow:auto}
+.log b{color:var(--ink);font-weight:600}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0 6px}
+.flow a{display:grid;gap:4px;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface-2)}
+.flow a:hover{border-color:var(--accent)}
+.flow .n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 .8rem/1 var(--font-display)}
+.flow b{font-size:.92rem}
+.flow small{color:var(--muted);font-size:.78rem;line-height:1.35}
+.live{border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;padding:10px 14px;margin:10px 0;font-size:.9rem;max-width:68ch}
+.live b{font-variant-numeric:tabular-nums}
+.prose h3{scroll-margin-top:16px}
+.step textarea{width:100%;min-height:64px;resize:vertical;font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere}
+.step textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cost-rows{display:grid;gap:12px;margin-top:6px}
+.cost-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}
+.cost-row .bar{grid-column:1/-1;height:10px;border-radius:5px;background:var(--grid);overflow:hidden}
+.cost-row .bar i{display:block;height:100%;border-radius:5px;background:var(--aksje)}
+.cost-row b{font-variant-numeric:tabular-nums}
+.cost-row small{color:var(--muted)}
+.buy-list{display:grid;gap:0;margin:8px 0 4px}
+.buy-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.buy-row:last-child{border-bottom:0}
+.buy-row b{font-variant-numeric:tabular-nums;text-align:right}
+.buy-row small{grid-column:1/-1;color:var(--muted)}
+.where{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;border-radius:10px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--line)}
+.where svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--accent)}
+html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{display:none!important}
+.lagring{margin-top:10px;font-size:.86rem}.lagring summary{cursor:pointer;color:var(--accent);font-weight:600}.lagring ul{margin:8px 0 0;padding-left:18px}.lagring li{margin:4px 0}
+@media (max-width:1060px){ .pos-row{grid-template-columns:minmax(0,1fr) 112px 112px 96px 80px} }
+@media (max-width:640px){
+  .top-right{justify-items:stretch;width:100%}
+  .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pos-row{grid-template-columns:minmax(0,1fr) 62px 78px}
+  .share{grid-template-columns:1fr}
+  .share .track{display:none}
+  .pos-head{display:grid}
+  .pos-head .d{display:none}
+  .mini-assump{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<script>(function(){var n=/\.github\.io$/i.test(location.hostname)||/[?&]nett=1(&|$)/.test(location.search);if(n)document.documentElement.classList.add("pa-nett");})();</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="3" y="21" width="30" height="11" rx="3" fill="var(--spare)"/>
+        <rect x="3" y="12" width="22" height="7" rx="3" fill="var(--fond)"/>
+        <rect x="3" y="4" width="12" height="6" rx="3" fill="var(--aksje)"/>
+      </svg>
+      <div>
+        <h1 class="title">Hvor skal pengene stå?</h1>
+        <p class="lede">Fordel sparepengene mellom sparekonto, rentefond, indeksfond og aksjer på Oslo Børs, ut fra hvor mye svingning du tåler.</p>
+        <p class="trust"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="kun-claude">Det du skriver inn, blir i nettleseren din. Bare «Min portefølje» kan lagres i kontoen din, hvis du vil.</span><span class="kun-nett">Det du skriver inn, blir i nettleseren din. Ingenting sendes noe sted.</span> <button type="button" class="link-btn" data-goto="personvern">Slik beskyttes tallene dine</button></p>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="modeswitch" role="radiogroup" aria-label="Visning">
+        <button type="button" id="mode-simple" role="radio" aria-checked="true">Enkel</button>
+        <button type="button" id="mode-adv" role="radio" aria-checked="false">Avansert</button>
+      </div>
+      <nav class="tabs" aria-label="Visninger">
+        <a class="tab" href="#plan" data-view="plan">Lag en plan</a>
+        <a class="tab" href="#sjekk" data-view="sjekk">Sjekk det du eier</a>
+        <a class="tab" href="#leke" data-view="leke">Tidsmaskin</a>
+        <a class="tab" href="#min" data-view="min">Min portefølje</a>
+        <a class="tab" href="#metode" data-view="metode">Slik funker det</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ LAG EN PLAN ============ -->
+    <section id="view-plan" class="view" aria-label="Lag en plan">
+      <div class="sheet">
+        <aside class="steps" aria-label="Dine valg">
+          <div class="step">
+            <div class="step-head"><span class="num" aria-hidden="true">1</span><h2>Pengene</h2></div>
+            <div class="toggle" role="radiogroup" aria-label="Hvordan vil du planlegge?">
+              <button type="button" id="mode-fast" role="radio" aria-checked="true">Jeg vet hva jeg kan spare</button>
+              <button type="button" id="mode-maal" role="radio" aria-checked="false">Jeg har et sparemål</button>
+            </div>
+            <div class="field" id="f-goal" hidden>
+              <label class="lbl" for="in-goal">Sparemål</label>
+              <div class="money"><input id="in-goal" inputmode="numeric" autocomplete="off"><span>kr</span></div>
+            </div>
+            <div class="field">
+              <label class="lbl" for="in-lump" id="lbl-lump">Engangsbeløp nå</label>
+              <div class="money"><input id="in-lump" inputmode="numeric" autocomplete="off"><span>kr</span></div>
+            </div>
+            <div class="field" id="f-monthly">
+              <label class="lbl" for="in-monthly">Spare hver måned</label>
+              <div class="money"><input id="in-monthly" inputmode="numeric" autocomplete="off"><span>kr</span></div>
+            </div>
+            <div class="field">
+              <label class="lbl" for="in-years"><span id="lbl-years">Hvor lenge skal pengene stå?</span> <output id="out-years" for="in-years"></output></label>
+              <input type="range" id="in-years" min="1" max="40" step="1">
+            </div>
+            <div class="field" id="f-conf" hidden>
+              <span class="lbl" id="lbl-conf">Hvor sikker vil du være på å nå målet?</span>
+              <div class="chips" role="radiogroup" aria-labelledby="lbl-conf" id="conf-chips">
+                <button type="button" class="chip" role="radio" data-conf="0.5" id="conf-50">50 %</button>
+                <button type="button" class="chip" role="radio" data-conf="0.75" id="conf-75">75 %</button>
+                <button type="button" class="chip" role="radio" data-conf="0.9" id="conf-90">90 %</button>
+              </div>
+              <div class="answer" id="goal-answer" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-head"><span class="num" aria-hidden="true">2</span><h2>Hvor mye svingning tåler du?</h2></div>
+            <div class="field adv">
+              <span class="lbl" id="lbl-rmode">Styr risikoen etter <span class="adv-tag">Avansert</span></span>
+              <div class="toggle toggle3" role="radiogroup" aria-labelledby="lbl-rmode" id="rmode">
+                <button type="button" role="radio" data-rm="fall" id="rm-fall">Største fall</button>
+                <button type="button" role="radio" data-rm="vol" id="rm-vol">Svingning</button>
+                <button type="button" role="radio" data-rm="mu" id="rm-mu">Avkastning</button>
+              </div>
+            </div>
+            <div id="prof-box">
+              <div class="chips" role="radiogroup" aria-label="Risikoprofil" id="profile-chips"></div>
+              <p class="profile-desc" id="profile-desc" style="margin-top:10px"></p>
+              <button type="button" class="link-btn" id="btn-test" aria-expanded="false" aria-controls="risktest" style="margin-top:10px">Usikker? Ta risikotesten (5 spørsmål)</button>
+              <div class="test" id="risktest" hidden style="margin-top:10px"></div>
+            </div>
+            <div class="field adv" id="f-tvol" hidden>
+              <label class="lbl" for="in-tvol">Ønsket svingning per år <output id="out-tvol" for="in-tvol"></output></label>
+              <input type="range" id="in-tvol" min="1" max="30" step="0.5">
+              <p class="hint">Standardavvik. 10 % betyr at verdien i et vanlig år havner innenfor ±10 % av det forventede i to av tre år.</p>
+            </div>
+            <div class="field adv" id="f-tmu" hidden>
+              <label class="lbl" for="in-tmu">Ønsket forventet avkastning per år <output id="out-tmu" for="in-tmu"></output></label>
+              <input type="range" id="in-tmu" min="0" max="15" step="0.1">
+              <p class="hint" id="tmu-hint">Siden finner fordelingen med minst svingning som gir dette.</p>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-head"><span class="num" aria-hidden="true">3</span><h2>Hva vil du eie?</h2></div>
+            <p class="sub-lbl">Indeksfond</p>
+            <div class="funds" id="fund-list"></div>
+            <p class="sub-lbl">Enkeltaksjer på Oslo Børs</p>
+            <div class="stock-chips" id="stock-chips"></div>
+            <label class="vh" for="add-stock">Legg til en aksje</label>
+            <select id="add-stock"></select>
+            <div class="field" id="f-share">
+              <label class="lbl" for="in-share">Andel av investeringene i enkeltaksjer <output id="out-share" for="in-share"></output></label>
+              <input type="range" id="in-share" min="0" max="100" step="5">
+              <p class="hint" id="share-hint">Resten går i fondene.</p>
+            </div>
+            <div class="field">
+              <span class="lbl" id="lbl-safe">Den trygge delen</span>
+              <div class="toggle toggle3" role="radiogroup" aria-labelledby="lbl-safe" id="safe-tg">
+                <button type="button" role="radio" data-safe="spare" id="safe-spare">Sparekonto</button>
+                <button type="button" role="radio" data-safe="halv" id="safe-halv">Halvt rentefond</button>
+                <button type="button" role="radio" data-safe="rente" id="safe-rente">Rentefond</button>
+              </div>
+              <p class="hint" id="safe-hint"></p>
+            </div>
+            <button type="button" class="link-btn" id="btn-reset">Start på nytt med eksempeltallene</button>
+          </div>
+
+          <div class="step adv">
+            <div class="step-head"><span class="num" aria-hidden="true">4</span><h2>Modellen <span class="adv-tag">Avansert</span></h2></div>
+            <div class="field">
+              <span class="lbl" id="lbl-method">Slik fordeles fond og aksjer</span>
+              <div class="toggle toggle3" role="radiogroup" aria-labelledby="lbl-method" id="method-tg">
+                <button type="button" role="radio" data-m="erc" id="m-erc">Lik risiko</button>
+                <button type="button" role="radio" data-m="mv" id="m-mv">Markowitz</button>
+                <button type="button" role="radio" data-m="ew" id="m-ew">Lik vekt</button>
+              </div>
+              <p class="hint" id="method-hint"></p>
+            </div>
+            <div class="field" id="f-cap">
+              <label class="lbl" for="in-cap">Maks andel i én plassering <output id="out-cap" for="in-cap"></output></label>
+              <input type="range" id="in-cap" min="10" max="100" step="5">
+            </div>
+            <div class="field">
+              <span class="lbl">Dine meninger (Black-Litterman)</span>
+              <p class="hint">Tror du noe gjør det bedre eller dårligere enn CAPM sier? Skriv forventet avkastning per år og hvor sikker du er. Meningene påvirker fordelingen bare med Markowitz.</p>
+              <div class="views" id="views"></div>
+              <button type="button" class="btn-2" id="view-add">+ Legg til en mening</button>
+            </div>
+            <div class="switches">
+              <label class="switch" for="in-shrink"><input type="checkbox" id="in-shrink">Krymp samvariasjonen (Ledoit–Wolf)</label>
+            </div>
+            <div class="field">
+              <span class="lbl" id="lbl-sim">Simulering av fremtiden</span>
+              <div class="toggle" role="radiogroup" aria-labelledby="lbl-sim" id="sim-tg">
+                <button type="button" role="radio" data-sim="boot" id="sim-boot">Ekte historiske uker</button>
+                <button type="button" role="radio" data-sim="norm" id="sim-norm">Normalfordeling</button>
+              </div>
+            </div>
+            <div class="mini-assump" aria-label="Forutsetninger">
+              <label for="in-rf">Rente på sparekonto, %<input type="number" id="in-rf" step="0.1" min="0" max="15"></label>
+              <label for="in-mrp">Risikopremie aksjer, %<input type="number" id="in-mrp" step="0.1" min="0" max="12"></label>
+              <label for="in-fee">Fondskostnad, % per år<input type="number" id="in-fee" step="0.05" min="0" max="3"></label>
+              <label for="in-hist">Svingning målt over<select id="in-hist"><option value="3">3 år</option><option value="5">5 år</option><option value="10">10 år</option></select></label>
+              <label for="in-infl">Prisstigning, % per år<input type="number" id="in-infl" step="0.1" min="0" max="10"></label>
+              <label for="in-skj">Skjermingsrente, %<input type="number" id="in-skj" step="0.1" min="0" max="10"></label>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-head"><h2>Del planen</h2></div>
+            <p class="hint">Få en kode med valgene dine og send den til noen som har siden. De limer den inn her og får samme plan. Beløpene er bare med hvis du krysser av.</p>
+            <label class="check" for="share-amt"><input type="checkbox" id="share-amt">Ta med beløpene</label>
+            <div class="row-btns"><button type="button" class="btn-2" id="share-copy">Kopier plankoden</button></div>
+            <label class="vh" for="share-code">Plankoden din</label>
+            <textarea id="share-code" rows="3" readonly hidden></textarea>
+            <div class="field">
+              <label class="lbl" for="share-in">Har du fått en kode? Lim den inn her</label>
+              <textarea id="share-in" rows="2" autocomplete="off" spellcheck="false"></textarea>
+            </div>
+            <div class="row-btns"><button type="button" class="btn-2" id="share-use">Bruk koden</button></div>
+            <p class="privacy-status" id="share-msg" role="status" hidden></p>
+          </div>
+          <div class="step"><div class="privacy" id="privacy-plan"></div></div>
+        </aside>
+
+        <div class="results" id="resultater">
+          <article class="card lead-card" aria-labelledby="r-title">
+            <div class="card-head">
+              <div><p class="eyebrow">Forslaget ditt</p><h2 id="r-title">Henter kurser …</h2></div>
+              <span class="pill" id="r-profile" hidden></span>
+            </div>
+            <div id="r-alloc"><div class="loading">Henter kurser fra Oslo Børs og fondene …</div></div>
+          </article>
+
+          <article class="card" aria-labelledby="r-sim-title">
+            <div class="card-head"><div><p class="eyebrow">Hva det kan bli til</p><h2 id="r-sim-title">Mulig verdi</h2></div></div>
+            <div class="switches">
+              <label class="switch" for="in-tax"><input type="checkbox" id="in-tax">Etter skatt</label>
+              <label class="switch" for="in-real"><input type="checkbox" id="in-real">I dagens kroner</label>
+            </div>
+            <div class="hero-num"><span class="hero-val" id="r-median">–</span><span class="hero-sub" id="r-median-sub"></span></div>
+            <div class="legend" id="fan-legend"></div>
+            <div class="chart" id="fan"></div>
+            <div class="stats3" id="r-stats"></div>
+            <p class="plain-note" id="r-sim-note"></p>
+            <div class="row-btns" style="margin-top:12px"><button type="button" class="link-btn" id="fan-table-btn" aria-expanded="false" aria-controls="fan-table">Vis tallene år for år</button></div>
+            <div class="tbl-wrap" id="fan-table" hidden></div>
+          </article>
+
+          <article class="card" aria-labelledby="r-crisis-title">
+            <div class="card-head"><div><p class="eyebrow">Krisetest</p><h2 id="r-crisis-title">Slik hadde planen klart seg i ekte kriser</h2></div></div>
+            <p class="hero-sub" id="r-crisis-lede"></p>
+            <div class="crisis" id="r-crisis" style="margin-top:14px"></div>
+          </article>
+
+          <article class="card" aria-labelledby="r-cost-title">
+            <div class="card-head"><div><p class="eyebrow">Kostnader</p><h2 id="r-cost-title">Hva fondskostnaden tar av pengene</h2></div></div>
+            <div id="r-cost"></div>
+            <div class="mini-assump" aria-label="Kostnader å sammenligne" style="margin-top:14px">
+              <label for="in-c2">Indeksfond med gebyr, % per år<input type="number" id="in-c2" step="0.05" min="0" max="3"></label>
+              <label for="in-c3">Aktivt forvaltet fond, % per år<input type="number" id="in-c3" step="0.05" min="0" max="3"></label>
+            </div>
+          </article>
+
+          <article class="card adv" aria-labelledby="r-cmp-title">
+            <div class="card-head"><div><p class="eyebrow">Sammenligning</p><h2 id="r-cmp-title">Får du betalt for risikoen?</h2></div></div>
+            <div id="r-compare"></div>
+          </article>
+
+          <details class="card adv" id="detaljer">
+            <summary>
+              <span><span class="eyebrow" style="display:block">Modellen bak tallene</span><span style="font:700 1.12rem/1.2 var(--font-display)">Risiko, avkastning og den effisiente fronten</span></span>
+              <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </summary>
+            <div class="det-body">
+              <p class="hint">Den svarte kurven viser fordelingene av fondene og aksjene dine som gir minst svingning for hver forventet avkastning (Markowitz). Den grønne linjen går fra den trygge delen til investeringene dine: alle punkter på den er blandinger.</p>
+              <div class="legend" id="front-legend"></div>
+              <div class="chart" id="front"></div>
+              <div class="tbl-wrap" id="r-table"></div>
+              <p class="hint" id="r-table-note"></p>
+            </div>
+          </details>
+
+          <details class="card adv" id="wf-card">
+            <summary>
+              <span><span class="eyebrow" style="display:block">Test på data modellen ikke har sett</span><span style="font:700 1.12rem/1.2 var(--font-display)">Hvilken metode hadde gjort det best siden 2011?</span></span>
+              <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </summary>
+            <div class="det-body" id="wf-body"><p class="hint">Regner …</p></div>
+          </details>
+
+          <details class="card adv" id="fx-card">
+            <summary>
+              <span><span class="eyebrow" style="display:block">Valuta</span><span style="font:700 1.12rem/1.2 var(--font-display)">Hva kronekursen gjør med globale fond</span></span>
+              <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </summary>
+            <div class="det-body" id="fx-body"></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SJEKK DET DU EIER ============ -->
+    <section id="view-sjekk" class="view" aria-label="Sjekk det du eier" hidden>
+      <div class="sheet">
+        <aside class="steps" aria-label="Det du eier">
+          <div class="step">
+            <div class="step-head"><h2>Det du eier i dag</h2></div>
+            <span class="ex-badge" id="hold-ex" hidden>Eksempeltall. Bytt ut med dine egne.</span>
+            <div class="field">
+              <label class="lbl" for="hold-cash">På sparekonto</label>
+              <div class="money"><input id="hold-cash" inputmode="numeric" autocomplete="off"><span>kr</span></div>
+            </div>
+            <p class="sub-lbl">Fond og aksjer</p>
+            <div class="field" id="hold-rows" style="gap:8px"></div>
+            <button type="button" class="btn-2" id="hold-add">+ Legg til fond eller aksje</button>
+            <div class="row-btns">
+              <button type="button" class="link-btn" id="hold-clear">Tøm alt</button>
+              <button type="button" class="link-btn" id="hold-example">Vis eksempelet</button>
+            </div>
+            <p class="hint">Finner du ikke aksjen din? Velg «Annen aksje på Oslo Børs». Da regner siden med en typisk enkeltaksje.</p>
+          </div>
+          <div class="step"><div class="privacy" id="privacy-sjekk"></div></div>
+        </aside>
+        <div class="results" id="hold-results">
+          <article class="card lead-card" aria-labelledby="h-title">
+            <div class="card-head"><div><p class="eyebrow">Det du eier</p><h2 id="h-title">Henter kurser …</h2></div><span class="pill" id="h-profile" hidden></span></div>
+            <div id="h-summary"><div class="loading">Henter kurser …</div></div>
+          </article>
+          <article class="card" aria-labelledby="h-buy-title">
+            <div class="card-head"><div><p class="eyebrow">Neste innskudd</p><h2 id="h-buy-title">Hva bør jeg kjøpe denne måneden?</h2></div></div>
+            <div class="field" style="max-width:320px">
+              <label class="lbl" for="hold-mnd">Beløp du setter inn denne måneden</label>
+              <div class="money"><input id="hold-mnd" inputmode="numeric" autocomplete="off"><span>kr</span></div>
+            </div>
+            <div id="h-buy"></div>
+          </article>
+          <article class="card" aria-labelledby="h-rc-title">
+            <div class="card-head"><div><p class="eyebrow">Spredning</p><h2 id="h-rc-title">Hvor svingningene kommer fra</h2></div></div>
+            <div id="h-rc"></div>
+          </article>
+          <article class="card" aria-labelledby="h-crisis-title">
+            <div class="card-head"><div><p class="eyebrow">Krisetest</p><h2 id="h-crisis-title">Slik hadde dette klart seg i ekte kriser</h2></div></div>
+            <p class="hero-sub" id="h-crisis-lede"></p>
+            <div class="crisis" id="h-crisis" style="margin-top:14px"></div>
+          </article>
+          <article class="card" aria-labelledby="h-alt-title">
+            <div class="card-head"><div><p class="eyebrow">Sammenligning</p><h2 id="h-alt-title">Et enklere alternativ</h2></div></div>
+            <div id="h-alt"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LEKEPENGER ============ -->
+    <section id="view-leke" class="view" aria-label="Tidsmaskin" hidden>
+      <div class="sheet">
+        <aside class="steps" aria-label="Tidsmaskin">
+          <div class="step">
+            <div class="step-head"><h2>Tidsmaskin</h2></div>
+            <p class="hint">Her tester du: reis tilbake i tid, invester lekepenger med ekte kurser og spol fremover uke for uke. Du ser ikke fremtiden før du kommer dit. Pengene er ikke ekte, og ingenting sendes noe sted.</p>
+            <p class="hint">Vil du heller følge pengene fra i dag, som om de var ekte? Bruk <a href="#min">Min portefølje</a>.</p>
+          </div>
+          <div class="step" id="lk-setup">
+            <div class="field" id="lk-f-start">
+              <label class="lbl" for="lk-start">Start i</label>
+              <select id="lk-start"></select>
+            </div>
+            <div class="field">
+              <label class="lbl" for="lk-amount">Lekepenger å starte med</label>
+              <div class="money"><input id="lk-amount" inputmode="numeric" autocomplete="off"><span>kr</span></div>
+            </div>
+            <button type="button" class="btn" id="lk-go">Start</button>
+          </div>
+          <div class="step" id="lk-play" hidden>
+            <div><p class="eyebrow" id="lk-now-lbl">Du er nå i</p><p class="datebig" id="lk-now"></p></div>
+            <div class="timebar" id="lk-time">
+              <button type="button" class="btn-2" data-step="1">+1 uke</button>
+              <button type="button" class="btn-2" data-step="4">+1 måned</button>
+              <button type="button" class="btn-2" data-step="52">+1 år</button>
+              <button type="button" class="btn-2" data-step="9999">Til i dag</button>
+            </div>
+            <div class="trade">
+              <label class="lbl" for="lk-asset">Kjøp eller selg</label>
+              <select id="lk-asset"></select>
+              <div class="money"><label class="vh" for="lk-kr">Beløp</label><input id="lk-kr" inputmode="numeric" autocomplete="off" value="10 000"><span>kr</span></div>
+              <div class="trade-btns"><button type="button" class="btn" id="lk-buy">Kjøp</button><button type="button" class="btn-2" id="lk-sell">Selg</button></div>
+              <p class="hint" id="lk-price"></p>
+              <button type="button" class="btn-2" id="lk-plan">Kjøp planen din for alt på konto</button>
+            </div>
+            <p class="privacy-status" id="lk-msg" role="status" hidden></p>
+            <div><p class="sub-lbl" style="margin-bottom:6px">Handler</p><div class="log" id="lk-log"></div></div>
+            <button type="button" class="link-btn" id="lk-reset">Avslutt og start på nytt</button>
+          </div>
+          <div class="step"><div class="privacy" id="privacy-leke"></div></div>
+        </aside>
+        <div class="results">
+          <article class="card lead-card" aria-labelledby="lk-title">
+            <div class="card-head"><div><p class="eyebrow">Lekeporteføljen din</p><h2 id="lk-title">Start for å se utviklingen</h2></div><span class="pill" id="lk-pill" hidden></span></div>
+            <div id="lk-head"></div>
+            <div class="legend" id="lk-legend"></div>
+            <div class="chart" id="lk-chart"></div>
+            <div id="lk-crisis"></div>
+          </article>
+          <article class="card" aria-labelledby="lk-hold-title">
+            <div class="card-head"><div><p class="eyebrow">Beholdning</p><h2 id="lk-hold-title">Det du eier nå</h2></div></div>
+            <div id="lk-hold"><p class="empty">Ingen kjøp ennå.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MIN PORTEFØLJE ============ -->
+    <section id="view-min" class="view" aria-label="Min portefølje" hidden>
+      <div class="sheet">
+        <aside class="steps" aria-label="Min portefølje">
+          <div class="step">
+            <div class="step-head"><h2>Min portefølje</h2></div>
+            <p class="hint">Her prøver du deg ut: start med lekepenger i dag, kjøp fond og aksjer til ekte kurser og følg hvordan det går dag for dag, som om pengene var ekte. Ingenting blir kjøpt på ordentlig.</p>
+            <div class="where" id="mp-where" role="status"></div>
+            <details class="lagring">
+              <summary>Slik lagres dataene dine</summary>
+              <ul>
+                <li>Bare startbeløpet, innskuddene og handlene lagres: dato, hvilket fond eller hvilken aksje, og beløp. Ingen navn, ingen fritekst og ingen ekte penger.</li>
+                <li class="kun-claude">I kontoen ligger porteføljen i din private del av sidens database hos Anthropic. Andre brukere kan ikke se den, og ikke den som har laget siden heller. Det er en regel hos plattformen, ikke kryptering.</li>
+                <li class="kun-claude">Siden er låst slik at ingen kan skrive noe annet sted i databasen enn i sin egen del.</li>
+                <li class="kun-nett">Porteføljen ligger bare i nettleseren på denne enheten. Den sendes ikke noe sted, og ingen andre kan se den.</li>
+                <li>Høyst 300 handler og innskudd per portefølje.</li>
+                <li>«Slett porteføljen» nederst fjerner alt.</li>
+              </ul>
+            </details>
+          </div>
+          <div class="step" id="mp-setup">
+            <div class="field">
+              <label class="lbl" for="mp-amount">Lekepenger å starte med</label>
+              <div class="money"><input id="mp-amount" inputmode="numeric" autocomplete="off" value="100 000"><span>kr</span></div>
+            </div>
+            <button type="button" class="btn" id="mp-go">Start porteføljen</button>
+            <button type="button" class="link-btn" id="mp-local" hidden>Lagre bare på denne enheten i stedet</button>
+            <button type="button" class="link-btn" id="mp-retry" hidden>Prøv å koble til kontoen igjen</button>
+          </div>
+          <div class="step" id="mp-play" hidden>
+            <div><p class="eyebrow">Du handler til sluttkursen fra</p><p class="datebig" id="mp-now"></p></div>
+            <div class="trade">
+              <label class="lbl" for="mp-asset">Kjøp eller selg</label>
+              <select id="mp-asset"></select>
+              <div class="money"><label class="vh" for="mp-kr">Beløp</label><input id="mp-kr" inputmode="numeric" autocomplete="off" value="10 000"><span>kr</span></div>
+              <div class="trade-btns"><button type="button" class="btn" id="mp-buy">Kjøp</button><button type="button" class="btn-2" id="mp-sell">Selg</button></div>
+              <p class="hint" id="mp-price"></p>
+              <button type="button" class="btn-2" id="mp-plan">Kjøp planen din for alt på konto</button>
+            </div>
+            <div class="field">
+              <label class="lbl" for="mp-dep">Sett inn flere lekepenger</label>
+              <div class="money"><input id="mp-dep" inputmode="numeric" autocomplete="off" value="2 000"><span>kr</span></div>
+              <button type="button" class="btn-2" id="mp-dep-btn">Sett inn</button>
+            </div>
+            <p class="privacy-status" id="mp-msg" role="status" hidden></p>
+            <div><p class="sub-lbl" style="margin-bottom:6px">Handler</p><div class="log" id="mp-log"></div></div>
+            <button type="button" class="link-btn" id="mp-del">Slett porteføljen</button>
+          </div>
+        </aside>
+        <div class="results">
+          <article class="card lead-card" aria-labelledby="mp-title">
+            <div class="card-head"><div><p class="eyebrow">Min portefølje</p><h2 id="mp-title">Kobler til …</h2></div><span class="pill" id="mp-pill" hidden></span></div>
+            <div id="mp-head"></div>
+            <div class="legend" id="mp-legend"></div>
+            <div class="chart" id="mp-chart"></div>
+          </article>
+          <article class="card" aria-labelledby="mp-hold-title">
+            <div class="card-head"><div><p class="eyebrow">Beholdning</p><h2 id="mp-hold-title">Det du eier nå</h2></div></div>
+            <div id="mp-hold"><p class="empty">Ingen kjøp ennå.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIK FUNKER DET ============ -->
+    <section id="view-metode" class="view" aria-label="Slik funker det" hidden>
+      <div class="method">
+        <div class="method-main">
+        <article class="prose">
+          <h2>Slik funker det</h2>
+          <p>Siden prøver ikke å spå hvilke aksjer som blir vinnere. Den måler hvor mye fond og aksjer har svingt og hvor likt de har beveget seg, regner med en nøktern avkastning slik finansfaget gjør, og prøver alt mot ekte kriser. Tallene i de grønne boksene er hentet fra planen din akkurat nå.</p>
+          <nav class="flow" aria-label="Stegene i modellen" id="flow"></nav>
+
+          <h3 id="m-data">1. Kursene</h3>
+          <p>Ukentlige sluttkurser fra Yahoo Finance, justert for utbytte og aksjesplitt, fra januar 2008 til <span class="m-date"></span>, og daglige kurser det siste året til lekepengene. Globalt indeksfond er iShares MSCI ACWI og USA-indeksfond er SPDR S&amp;P 500, begge regnet om til kroner. Norsk indeksfond er OBX Total Return Index. Sparekontoen følger Norges Banks styringsrente bakover i tid. Aksjer som ikke var på børs i hele perioden, er anslått ut fra beta og OBX før de ble notert.</p>
+
+          <h3 id="m-risk">2. Svingning og samvariasjon</h3>
+          <p>Svingningen er standardavviket til ukeavkastningen de siste <span class="m-hist"></span>, ganget med √52 for å få et tall per år. Samvariasjonen (kovariansmatrisen Σ) sier hvor likt to plasseringer beveger seg. Den er nøkkelen til spredning: to aksjer som ikke beveger seg likt, svinger mindre sammen enn hver for seg.</p>
+          <p>Med mange aksjer og få år med data blir enkeltkorrelasjoner tilfeldige. Derfor krymper vi dem mot gjennomsnittet (Ledoit og Wolf, 2004):</p>
+          <p class="formula">Σ̂ = δ · F + (1 − δ) · S</p>
+          <p>S er den målte matrisen, og F er en matrise der alle par har samme korrelasjon. δ velges av dataene: jo mer støy, jo mer krymping.</p>
+          <p class="live" id="live-shrink"></p>
+
+          <h3 id="m-mu">3. Forventet avkastning</h3>
+          <p>Vi bruker kapitalverdimodellen (CAPM), som er pensum i finans:</p>
+          <p class="formula">Forventet avkastning = sparerente + β × risikopremie</p>
+          <ul>
+            <li><b>Sparerente: <span class="m-rf"></span>.</b> Norges Banks styringsrente er <span class="m-kpra"></span> i dataene. Endre tallet under «Modellen» til renten du faktisk får.</li>
+            <li><b>Risikopremie: <span class="m-mrp"></span>.</b> Medianen i PwC og Finansforeningens undersøkelse av risikopremien i det norske markedet for 2025.</li>
+            <li><b>Beta</b> måler hvor mye en aksje svinger i takt med Oslo Børs (OBX). Målte betaer er usikre, så vi trekker dem mot 1 (Blume): to tredeler målt beta og en tredel 1.</li>
+            <li><b>Brede indeksfond</b> får sparerente pluss risikopremie, minus <span class="m-fee"></span> i årlig kostnad.</li>
+            <li><b>Rentefondet</b> får sparerenten pluss forskjellen mellom treårsrenten og styringsrenten, minus kostnaden.</li>
+          </ul>
+          <p class="live" id="live-capm"></p>
+          <p id="m-why"></p>
+          <p><b>Egne meninger (Black-Litterman).</b> I avansert visning kan du si at du tror noe gir mer eller mindre. Modellen blander da CAPM og meningen din etter hvor sikker du er, uten å kaste CAPM:</p>
+          <p class="formula">μ = Π + τΣPᵀ (PτΣPᵀ + Ω)⁻¹ (Q − PΠ)</p>
+          <p>Π er CAPM-tallene, Q meningene dine, P sier hvilke plasseringer meningene gjelder, og Ω er usikkerheten i meningene (lav sikkerhet gir stor Ω og lite endring). τ = 0,05.</p>
+          <p class="live" id="live-bl"></p>
+
+          <h3 id="m-w">4. Hvordan fond og aksjer fordeles</h3>
+          <p><b>Lik risiko (standard).</b> Investeringene deles først mellom fond og enkeltaksjer etter valget ditt i steg 3. Innenfor hver del får hver plassering like stor del av svingningene. Risikobidraget til plassering i er</p>
+          <p class="formula">RBᵢ = wᵢ · (Σw)ᵢ / (wᵀΣw), og målet er RBᵢ = 1/n</p>
+          <p>En aksje som svinger mye eller beveger seg likt de andre, får derfor mindre penger. Metoden trenger ingen spådom om avkastning, og det gjør den robust.</p>
+          <p class="live" id="live-w"></p>
+          <p><b>Markowitz</b> (avansert) finner fordelingen med høyest avkastning per svingning (maks Sharpe):</p>
+          <p class="formula">min ½ wᵀΣw − λ μᵀw, med 0 ≤ wᵢ ≤ maks og Σwᵢ = 1</p>
+          <p>Med CAPM-forventninger får enkeltaksjer lite, fordi CAPM ikke gir betalt for risiko du kan spre bort. Det er en viktig lekse: vil du ha mye i én aksje, må du tro noe CAPM ikke tror, og da hører det hjemme som en mening i Black-Litterman.</p>
+          <p><b>Lik vekt</b> gir hver plassering like mye penger. Den er overraskende vanskelig å slå (DeMiguel, Garlappi og Uppal, 2009), så vi bruker den som kontroll.</p>
+
+          <h3 id="m-safe">5. Hvor mye som skal stå trygt</h3>
+          <p>Profilen din sier hvor stort fall du tåler: svært forsiktig 5 %, forsiktig 10 %, moderat 20 % og offensiv 30 %. Siden prøver fordelingen mot de faktiske ukekursene fra januar 2008 til i dag og finner den største andelen i fond og aksjer som ikke ville falt mer enn grensen. Resten står trygt.</p>
+          <p>I avansert visning kan du i stedet velge ønsket svingning eller avkastning. Da ligger planen på linjen fra den trygge delen til investeringene (kapitalallokeringslinjen):</p>
+          <p class="formula">μₚ = r + a · (μ − r) og σₚ ≈ a · σ</p>
+          <p>Med Markowitz kan planen gå forbi 100 % investert ved å flytte seg oppover den effisiente fronten.</p>
+          <p><b>Rentefondet</b> er bygd av Norges Banks rente på treårige statsobligasjoner fra januar 2019: ukeavkastningen er renten delt på 52, minus rentefølsomheten (2,8) ganger endringen i renten. Før 2019 finnes ikke serien, og da regner vi med styringsrenten pluss 0,3 prosentpoeng uten svingninger.</p>
+          <p class="live" id="live-safe"></p>
+
+          <h3 id="m-sim">6. Hva det kan bli til</h3>
+          <p>Siden lager 2 000 mulige forløp. Standard er <b>ekte historiske uker</b>: den trekker sammenhengende 13-ukersbiter av planens faktiske ukeavkastning siden 2008, slik at krakk, tykke haler og uroperioder er med. Snittet flyttes til den nøkterne forventningen, så vi ikke tar med oss at børsen har gått uvanlig godt. I avansert visning kan du bytte til normalfordeling og se forskjellen, særlig i største fall underveis.</p>
+          <p>Månedssparingen settes inn i starten av hver måned. «Middels» er forløpet i midten. Ett av ti forløp ender under «dårlig utfall», og ett av ti over «godt utfall». For sparemålet finner siden månedsbeløpet som gjør at målet nås i andelen av forløpene du har valgt.</p>
+          <p class="live" id="live-sim"></p>
+
+          <h3 id="m-tax">7. Skatt og prisstigning</h3>
+          <ul>
+            <li><b>Aksjesparekonto (ASK).</b> Vi regner med at fond og aksjer står på ASK og at du tar ut alt ved slutten. Gevinst utover skjermingsfradraget skattlegges med 22 % × 1,72 = 37,84 % (2025 og 2026).</li>
+            <li><b>Skjermingsrenten</b> var 3,6 % for 2025. Satsen for 2026 er ikke kjent ennå, så vi bruker <span class="m-skj"></span>. Du kan endre den under «Modellen».</li>
+            <li><b>Renter på sparekonto</b> skattlegges med 22 % hvert år, så vi trekker det fra renten mens pengene står. Gevinst i rentefond skattlegges med 22 % når du selger.</li>
+            <li><b>Prisstigning.</b> «I dagens kroner» deler på (1 + prisstigning)<sup>år</sup>. Norges Bank sikter mot 2 %; vi bruker <span class="m-infl"></span> for å være litt forsiktige.</li>
+          </ul>
+          <p>Skatten er et anslag for en vanlig sparer. Kurtasje, valutapåslag og fondskostnader ut over det som står over, er ikke med.</p>
+
+          <h3 id="m-wf">8. Testen på historiske data</h3>
+          <p>I avansert visning kan du se hvordan metodene hadde gjort det siden 2011 hvis du hadde brukt dem i sanntid: hvert nyttår regner siden ut fordelingen med bare kurser fra før datoen, og holder den i ett år. Aksjer som ikke var på børs da, er utelatt. Vær likevel forsiktig: aksjene i listen er de som finnes i dag (overlevelsesskjevhet), og CAPM-forventningene bruker dagens risikopremie.</p>
+
+          <h3 id="m-fx">9. Valuta</h3>
+          <p>Et globalt fond kjøpt i kroner svinger både med børsene og med dollarkursen. Kronen svekker seg ofte når børsene faller, og det demper fallet målt i kroner. Det valutasikrede fondet er anslått fra kursen i dollar, uten renteforskjellen mellom kroner og dollar som et ekte valutasikret fond får med seg.</p>
+
+          <h3>Ikke finansiell rådgivning</h3>
+          <p>Siden er et regneverktøy for læring og planlegging. Historikk er ingen garanti for fremtiden. Bruk tallene som et utgangspunkt, og ta valget selv eller sammen med en rådgiver. Ha en buffer på konto før du investerer.</p>
+          <p>Skrifttypene Inter og Schibsted Grotesk ligger sammen med siden og brukes under SIL Open Font License.</p>
+        </article>
+        <article class="prose" id="personvern" aria-labelledby="pv-title">
+          <h2 id="pv-title">Personvern og sikkerhet</h2>
+          <p class="kun-claude">Kort sagt: det du skriver inn, blir i nettleseren din. Det eneste unntaket er «Min portefølje», og bare hvis du velger å lagre den i Claude-kontoen din.</p><p class="kun-nett">Kort sagt: alt du skriver inn, også «Min portefølje», blir i nettleseren din. Siden har ingen brukerkontoer og ingen database.</p>
+          <ul>
+            <li><b>Planen og det du eier sendes ikke.</b> Siden sender ikke disse tallene noe sted, og den som har laget siden, kan ikke se dem.</li>
+            <li class="kun-claude"><b>Min portefølje i kontoen.</b> Velger du å lagre lekeporteføljen i Claude-kontoen din, lagres startbeløpet, innskuddene og handlene (dato, fond eller aksje, beløp) i en egen database for siden hos Anthropic. Den ligger i en del som plattformen holder privat for deg, også for den som har laget siden. Navnet ditt lagres ikke. «Slett porteføljen» fjerner alt. Vil du ikke dette, velg «Lagre bare på denne enheten».</li>
+            <li class="kun-nett"><b>Min portefølje.</b> Lekeporteføljen lagres bare i denne nettleseren (localStorage). Bytter du telefon eller sletter nettleserdata, er den borte. «Slett porteføljen» fjerner den.</li>
+            <li><b>Ingen andre nettsteder.</b> Kursene og skrifttypene ligger sammen med siden, så den henter ingenting fra andre nettsteder mens du bruker den.<span class="kun-claude"> Plattformen siden ligger på, blokkerer dessuten at sider sender data til andre nettsteder.</span></li>
+            <li><b>Ingen sporing.</b> Siden har ingen analyseverktøy eller annonser, og den setter selv ingen informasjonskapsler.</li>
+            <li><b>Du bestemmer om noe huskes.</b> Som standard glemmes alt når du lukker fanen, også tidsmaskinen. Krysser du av for «Husk tallene mine på denne enheten», lagres de bare i denne nettleseren til du trykker «Slett alt fra denne enheten».</li>
+            <li><b>Ingen personopplysninger.</b> Siden spør aldri om navn, personnummer, kontonummer eller BankID. Skriv aldri inn slikt her, og vær skeptisk til sider som ber om det.</li>
+            <li><b>Delt PC eller nettbrett?</b> La være å huske tallene, eller slett dem når du er ferdig.</li>
+            <li class="kun-nett"><b>Hvor siden ligger.</b> Siden ligger på GitHub Pages. Som alle nettsteder får GitHub vite at siden blir åpnet (blant annet IP-adressen din). Les mer i <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHubs personvernerklæring</a>.</li>
+            <li class="kun-claude"><b>Hvor siden ligger.</b> Siden ligger på claude.ai. Som alle nettsteder får claude.ai vite at siden blir åpnet. Les mer i <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">Anthropics personvernerklæring</a>.</li>
+          </ul>
+          <div class="privacy" id="privacy-metode" style="margin-top:16px"></div>
+        </article>
+        </div>
+        <aside class="aside-card" aria-label="Kilder og forutsetninger">
+          <dl>
+            <div><dt>Kurser oppdatert</dt><dd class="m-date"></dd></div>
+            <div><dt>Sparerente</dt><dd class="m-rf"></dd></div>
+            <div><dt>Risikopremie</dt><dd class="m-mrp"></dd></div>
+            <div><dt>Fondskostnad</dt><dd class="m-fee"></dd></div>
+            <div><dt>Treårig statsrente</dt><dd id="m-r3"></dd></div>
+            <div><dt>Verdipapirer</dt><dd id="m-count"></dd></div>
+          </dl>
+          <p class="hint">Kilder: <a href="https://data.norges-bank.no" target="_blank" rel="noopener">Norges Bank, styringsrente og statsobligasjonsrenter</a> · <a href="https://www.pwc.no/no/nyheter/risikopremien-i-det-norske-markedet-2025.pdf" target="_blank" rel="noopener">PwC, Risikopremien i det norske markedet 2025</a> · <a href="https://www.skatteetaten.no/satser/skjermingsrente-for-aksjer-og-enkeltpersonforetak/?year=2025" target="_blank" rel="noopener">Skatteetaten, skjermingsrente 2025</a> · <a href="https://regjeringen.no/no/tema/okonomi-og-budsjett/skatter-og-avgifter/skatte-og-avgiftssatser/skattesatser-2026/id3121978" target="_blank" rel="noopener">Regjeringen, skattesatser 2026</a> · Kurser fra Yahoo Finance.</p>
+          <p class="hint">Metoder: Ledoit og Wolf (2004), «Honey, I Shrunk the Sample Covariance Matrix». Black og Litterman (1992), «Global Portfolio Optimization». Blume (1971) om betaer. DeMiguel, Garlappi og Uppal (2009) om lik vekt.</p>
+          <button type="button" class="link-btn" data-goto="personvern">Personvern og sikkerhet</button>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Kurser til og med <span class="m-date"></span>. Tallene er regneeksempler, ikke løfter.</span>
+    <span><span class="kun-claude">Det du skriver inn, blir i nettleseren din, bortsett fra Min portefølje hvis du lagrer den i kontoen.</span><span class="kun-nett">Det du skriver inn, blir i nettleseren din.</span> Ikke finansiell rådgivning.</span>
+  </footer>
+</div>
+
+<div class="bottombar" id="bottombar" hidden>
+  <p id="bb-text"></p>
+  <button type="button" class="btn" id="bb-btn">Se forslaget</button>
+</div>
+
+<noscript><p style="padding:16px">Siden trenger JavaScript for å regne.</p></noscript>
+
+<script src="motor.js"></script>
+<script>
+{
+"use strict";
+const M = window.Motor;
+
+/* ---------- Hjelpere ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NF0 = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 0 });
+const NF1 = new Intl.NumberFormat("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nfd = d => new Intl.NumberFormat("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d });
+const kr = x => NF0.format(Math.round(x)) + " kr";
+const skr = x => (x >= 0 ? "+" : "−") + kr(Math.abs(x));
+const pct = (x, d = 0) => nfd(d).format(100 * x) + " %";
+const spct = (x, d = 1) => (x >= 0 ? "+" : "−") + pct(Math.abs(x), d);
+const NBSP = " ";
+const probText = p => p < 0.005 ? "Under 1" + NBSP + "%" : p > 0.995 ? "Over 99" + NBSP + "%" : pct(p);
+const pctTrim = x => nfd(2).format(100 * x).replace(/,?0+$/, "") + " %";
+const krAxis = v => Math.abs(v) >= 1e6 ? NF1.format(v / 1e6).replace(/,0$/, "") + " mill." : NF0.format(v);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const parseKr = s => { const n = Number(String(s).replace(/[^\d]/g, "")); return isFinite(n) ? Math.min(n, 1e9) : 0; };
+const fmtMonths = w => { const m = Math.round(w * 12 / 52); if (m < 1) return "under en måned"; if (m < 24) return m + (m === 1 ? " måned" : " måneder"); return NF1.format(m / 12).replace(/,0$/, "") + " år"; };
+const MND = ["januar","februar","mars","april","mai","juni","juli","august","september","oktober","november","desember"];
+const dateNo = s => { const [y, m, d] = s.split("-").map(Number); return d + ". " + MND[m - 1] + " " + y; };
+const monthNo = s => { const [y, m] = s.split("-").map(Number); return MND[m - 1].replace(/^./, c => c.toUpperCase()) + " " + y; };
+const ICON_WARN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 1.8 17h16.4L10 2.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4.2M10 14.6v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const note = t => '<div class="note">' + ICON_WARN + "<span>" + t + "</span></div>";
+
+/* ---------- Faste valg ---------- */
+const PROFILER = [
+  { navn: "Svært forsiktig", L: 0.05, tekst: "Tåler at verdien faller rundt 5 % i en krise." },
+  { navn: "Forsiktig", L: 0.10, tekst: "Tåler at verdien faller rundt 10 % i en krise." },
+  { navn: "Moderat", L: 0.20, tekst: "Tåler at verdien faller rundt 20 % i en krise." },
+  { navn: "Offensiv", L: 0.30, tekst: "Tåler at verdien faller rundt 30 % i en krise." },
+  { navn: "Svært offensiv", L: Infinity, tekst: "Alt i fond og aksjer. Kan falle 40–60 % i en krise." }
+];
+const TEST = [
+  { q: "Når kan du komme til å trenge pengene?", a: ["Innen 2 år", "Om 2–5 år", "Om 5–10 år", "Om mer enn 10 år"] },
+  { q: "Tenk deg at 100 000 kr har falt til 75 000 kr på noen få måneder. Hva gjør du?", a: ["Selger alt, så jeg ikke taper mer", "Selger en del", "Venter og lar pengene stå", "Kjøper mer mens det er billig"] },
+  { q: "Hva er viktigst for deg?", a: ["Å ikke tape penger", "Litt vekst, men lite svingning", "God vekst, og jeg tåler en del svingning", "Høyest mulig vekst over tid"] },
+  { q: "Har du en buffer på konto til uforutsette utgifter?", a: ["Nei", "Under én månedslønn", "1–3 månedslønner", "Mer enn 3 månedslønner"] },
+  { q: "Hvor mye erfaring har du med fond eller aksjer?", a: ["Ingen", "Litt, med fond", "En del, med fond og aksjer", "Mye, over flere år"] }
+];
+const METHOD_HINT = {
+  erc: "Hver plassering bidrar like mye til svingningene. Trenger ingen spådom om avkastning.",
+  mv: "Høyest forventet avkastning per svingning (maks Sharpe), med CAPM og meningene dine.",
+  ew: "Like mye penger i hver plassering innenfor fond og aksjer. Brukes som kontroll."
+};
+const DEFAULTS = { mode: "fast", lump: 100000, monthly: 2000, goal: 500000, goalConf: 0.75, years: 10, profile: 3,
+  funds: ["GLOBAL", "NORGE"], stocks: ["EQNR", "DNB", "TEL", "MOWI", "KOG"], stockShare: 0.25,
+  rf: 0.045, mrp: 0.05, fee: 0.002, histYears: 5,
+  adv: false, safe: "spare", method: "erc", riskMode: "fall", targetVol: 0.10, targetMu: 0.07, cap: 0.35, shrink: true, sim: "boot",
+  views: [], tax: false, real: false, infl: 0.025, skj: 0.036, c2: 0.005, c3: 0.015 };
+const EXAMPLE_HOLD = { cash: 50000, rows: [{ id: "EQNR", kr: 40000 }, { id: "KOG", kr: 30000 }, { id: "NAS", kr: 10000 }, { id: "GLOBAL", kr: 20000 }], example: true, mnd: null };
+const LDEF = { mode: "maskin", amount: 100000, startSel: "2015-01-02", maskin: null, idag: null };
+const KEY_PLAN = "hvor-pengene-plan-v1", KEY_HOLD = "hvor-pengene-eier-v1", KEY_REMEMBER = "hvor-pengene-husk-v1", KEY_LEKE = "hvor-pengene-leke-v1", KEY_MIN = "hvor-pengene-min-v1";
+const copy = o => JSON.parse(JSON.stringify(o));
+// Plan, beholdning og tidsmaskin lagres bare i denne nettleseren (localStorage), og bare med «Husk».
+// «Min portefølje» lagres i Claude-kontoen (db, privat del) eller på enheten, etter brukerens eget valg.
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ingen lagring */ } }
+};
+// Leser bare kjente felt, så ukjente verdier i lagringen aldri kommer inn i siden.
+function load(key, def) {
+  const raw = store.get(key); if (!raw) return copy(def);
+  try { const o = JSON.parse(raw), out = copy(def); for (const k of Object.keys(def)) if (o && k in o) out[k] = o[k]; return out; } catch (e) { return copy(def); }
+}
+let remember = store.get(KEY_REMEMBER) === "1";
+let S = remember ? load(KEY_PLAN, DEFAULTS) : copy(DEFAULTS);
+let H = remember ? load(KEY_HOLD, EXAMPLE_HOLD) : copy(EXAMPLE_HOLD);
+let L = remember ? load(KEY_LEKE, LDEF) : copy(LDEF);
+let testAns = [];
+let D = null;
+function save() {
+  if (!remember) return;
+  store.set(KEY_PLAN, JSON.stringify(S)); store.set(KEY_HOLD, JSON.stringify(H)); store.set(KEY_LEKE, JSON.stringify(L));
+}
+function forget() { [KEY_REMEMBER, KEY_PLAN, KEY_HOLD, KEY_LEKE, KEY_MIN].forEach(k => store.del(k)); if (mpWhere === "lokal") MP = null; }
+const assetsOf = t => D ? [...D.A.values()].filter(a => a.t === t && !a.syntetisk) : [];
+const nm = id => D.A.get(id).navn;
+
+/* ---------- Plan ---------- */
+// Enkel visning bruker alltid lik risiko, fallgrense og ekte historiske uker.
+function cfgOf() {
+  const adv = S.adv;
+  return { funds: S.funds, stocks: S.stocks, stockShare: S.stockShare, safe: S.safe,
+    method: adv ? S.method : "erc", riskMode: adv ? S.riskMode : "fall", L: PROFILER[S.profile - 1].L,
+    targetVol: S.targetVol, targetMu: S.targetMu, cap: adv ? S.cap : 0.35, histYears: S.histYears,
+    shrink: adv ? S.shrink : true, rf: S.rf, mrp: S.mrp, fee: S.fee, views: adv ? S.views : [] };
+}
+let planCache = { key: "", P: null };
+function getPlan() {
+  const cfg = cfgOf(), key = JSON.stringify(cfg);
+  if (planCache.key !== key) planCache = { key, P: M.computePlan(D, cfg) };
+  return planCache.P;
+}
+const simCache = new Map();
+function runSim(mu, vol, hist, months, lump, monthly, tag) {
+  const type = S.adv ? S.sim : "boot";
+  const key = [type, mu, vol, months, lump, monthly, tag].join("|");
+  if (simCache.has(key)) return simCache.get(key);
+  const sim = type === "norm" ? M.simNormal(mu, vol, months, lump, monthly) : M.simBoot(hist, 1, mu, months, lump, monthly, 13);
+  simCache.set(key, sim); if (simCache.size > 6) simCache.delete(simCache.keys().next().value);
+  return sim;
+}
+// Gjør en verdi om til etter skatt og/eller dagens kroner. like: {a, b, cash}
+function adjFor(like, months, lump) {
+  if (!S.tax && !S.real) return null;
+  const tax = S.tax ? M.taxAdjuster(like, months, lump, { skjerming: S.skj }) : null, rf = S.real ? M.realFactor(S.infl, months) : 1;
+  return (v, inv, monthly) => (tax ? tax(v, inv, monthly) : v) * rf;
+}
+const muNet = (like, mu) => mu - (S.tax ? like.cash * S.rf * M.SKATT_RENTE : 0);
+const adjLabel = () => S.tax && S.real ? "etter skatt, i dagens kroner" : S.tax ? "etter skatt" : S.real ? "i dagens kroner" : "";
+
+/* ---------- Tegning: fordeling ---------- */
+function segBar(parts) {
+  const vis = parts.filter(p => p.v > 0.0005);
+  const label = vis.map(p => p.navn + " " + pct(p.v)).join(", ");
+  let h = '<div class="segbar" role="img" aria-label="' + esc(label) + '">';
+  for (const p of vis) h += '<div class="seg c-' + p.c + '" style="flex:' + p.v.toFixed(5) + ' 1 0">' + (p.v >= 0.09 ? "<span>" + pct(p.v) + "</span>" : "") + "</div>";
+  h += '</div><div class="seg-legend">';
+  for (const p of parts) h += '<span><i class="sw c-' + p.c + '"></i>' + esc(p.navn) + " <b>" + pct(p.v) + "</b>" + (p.kr != null ? ' <span class="hero-sub">' + kr(p.kr) + "</span>" : "") + "</span>";
+  return h + "</div>";
+}
+function positions(rows) {
+  const max = Math.max(...rows.map(r => Math.max(r.w, r.rc)), 0.0001);
+  let h = '<div class="pos" role="table" aria-label="Fordeling per plassering"><div class="pos-row pos-head" role="row"><span role="columnheader">Plassering</span><span role="columnheader" class="r">Andel av pengene</span><span role="columnheader" class="r">Andel av svingningene</span><span role="columnheader" class="r d">Nå</span><span role="columnheader" class="r d">Per måned</span></div>';
+  for (const r of rows) {
+    const mob = [kr(r.engang) + " nå"]; if (r.mnd > 0) mob.push(kr(r.mnd) + " i mnd");
+    h += '<div class="pos-row" role="row"><div class="pos-name" role="cell"><i class="sw c-' + r.c + '"></i><div><b>' + esc(r.navn) + "</b><small>" + esc(r.sub) + "</small>" + (r.why ? '<div class="why">' + r.why + "</div>" : "") + '</div></div>' +
+      '<div class="share" role="cell"><div class="track"><div class="fill c-' + r.c + '" style="width:' + (100 * r.w / max).toFixed(1) + '%"></div></div><span class="r">' + pct(r.w, r.w < 0.1 ? 1 : 0) + "</span></div>" +
+      '<div class="share" role="cell"><div class="track"><div class="fill risk" style="width:' + (100 * r.rc / max).toFixed(1) + '%' + (r.rc > 0 ? "" : ";min-width:0") + '"></div></div><span class="r">' + pct(r.rc, r.rc < 0.1 && r.rc > 0 ? 1 : 0) + "</span></div>" +
+      '<span class="r d" role="cell">' + kr(r.engang) + '</span><span class="r d" role="cell">' + (r.mnd > 0 ? kr(r.mnd) : "–") + "</span>" +
+      '<div class="pos-mob">' + mob.join(" · ") + "</div></div>";
+  }
+  return h + "</div>";
+}
+
+/* ---------- Tegning: diagrammer ---------- */
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+function niceTicks(lo, hi, n) {
+  const st = niceStep(Math.max(hi - lo, 1e-9) / n), a = Math.floor(lo / st + 1e-9) * st, out = [];
+  for (let i = 0; i < 60; i++) { const v = +(a + i * st).toFixed(10); out.push(v); if (v >= hi - 1e-12) break; }
+  return out;
+}
+const charts = {};
+function placeTip(el, tip, x, y, W) {
+  const cw = el.clientWidth, scale = cw / W, tw = tip.offsetWidth;
+  let left = x * scale + 14; if (left + tw > cw) left = x * scale - tw - 14; left = Math.max(0, left);
+  tip.style.left = left + "px"; tip.style.top = Math.max(0, y * scale - 10) + "px";
+}
+function drawFan(el, pts, M_, goal) {
+  charts.fan = { el, fn: drawFan, args: [pts, M_, goal], w: Math.round(el.clientWidth) };
+  const W = Math.max(300, el.clientWidth), H = W < 560 ? 230 : 280, ml = 70, mr = 16, mt = 12, mb = 28;
+  const top = Math.max(...pts.map(p => Math.max(p.p90, p.inv)), goal || 0);
+  const ticks = niceTicks(0, top, 4), yMax = ticks[ticks.length - 1];
+  const X = m => ml + (m / M_) * (W - ml - mr), Y = v => mt + (1 - v / yMax) * (H - mt - mb);
+  const yrs = M_ / 12, ys = yrs <= 6 ? 1 : yrs <= 12 ? 2 : yrs <= 25 ? 5 : 10;
+  const e = pts[pts.length - 1];
+  let s = '<svg viewBox="0 0 ' + W + " " + H + '" tabindex="0" role="img" aria-label="Mulig verdi de neste ' + yrs + ' årene. Middels ' + esc(kr(e.p50)) + ", dårlig utfall " + esc(kr(e.p10)) + ", godt utfall " + esc(kr(e.p90)) + '.">';
+  for (const t of ticks) s += '<line class="grid" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(t) + '" y2="' + Y(t) + '"/><text class="tick" x="' + (ml - 8) + '" y="' + (Y(t) + 4) + '" text-anchor="end">' + krAxis(t) + "</text>";
+  for (let y = 0; y <= yrs + 1e-9; y += ys) s += '<text class="tick" x="' + X(y * 12) + '" y="' + (H - 8) + '" text-anchor="middle">' + y + " år</text>";
+  s += '<polygon class="band" points="' + pts.map(p => X(p.m) + "," + Y(p.p90)).join(" ") + " " + pts.slice().reverse().map(p => X(p.m) + "," + Y(p.p10)).join(" ") + '"/>';
+  s += '<polyline class="inv" points="' + pts.map(p => X(p.m) + "," + Y(p.inv)).join(" ") + '"/>';
+  if (goal) s += '<line class="goal" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(goal) + '" y2="' + Y(goal) + '"/><text class="goal-t" x="' + (ml + 6) + '" y="' + (Y(goal) - 6) + '">Mål ' + esc(kr(goal)) + "</text>";
+  s += '<polyline class="med" points="' + pts.map(p => X(p.m) + "," + Y(p.p50)).join(" ") + '"/>';
+  s += '<line class="axis" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>';
+  s += '<circle class="dot-acc" cx="' + X(e.m) + '" cy="' + Y(e.p50) + '" r="4.5"/>';
+  s += '<line class="xhair" x1="0" x2="0" y1="' + mt + '" y2="' + (H - mb) + '" visibility="hidden"/><circle class="dot-acc xdot" r="4.5" cx="0" cy="0" visibility="hidden"/>';
+  s += '<rect x="' + ml + '" y="' + mt + '" width="' + (W - ml - mr) + '" height="' + (H - mt - mb) + '" fill="transparent"/></svg><div class="tip" hidden></div>';
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = svg.querySelector(".xhair"), xd = svg.querySelector(".xdot");
+  let cur = pts.length - 1;
+  const show = i => {
+    cur = clamp(i, 0, pts.length - 1); const p = pts[cur], x = X(p.m);
+    xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+    xd.setAttribute("cx", x); xd.setAttribute("cy", Y(p.p50)); xd.setAttribute("visibility", "visible");
+    const yy = Math.floor(p.m / 12), mm = p.m % 12;
+    tip.innerHTML = '<div class="tip-h">Etter ' + (yy ? yy + " år" : "") + (yy && mm ? " og " : "") + (mm ? mm + " mnd" : "") + (p.m === 0 ? "start" : "") + "</div>" +
+      '<div class="tip-row"><i style="background:var(--accent);opacity:.35;height:8px"></i><b>' + kr(p.p90) + "</b> godt utfall</div>" +
+      '<div class="tip-row"><i style="background:var(--accent)"></i><b>' + kr(p.p50) + "</b> middels</div>" +
+      '<div class="tip-row"><i style="background:var(--accent);opacity:.35;height:8px"></i><b>' + kr(p.p10) + "</b> dårlig utfall</div>" +
+      '<div class="tip-row"><i style="background:var(--ref)"></i><b>' + kr(p.inv) + "</b> satt inn</div>";
+    tip.hidden = false; placeTip(el, tip, x, Y(p.p90), W);
+  };
+  const hide = () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); xd.setAttribute("visibility", "hidden"); };
+  svg.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * (W / r.width), m = clamp((x - ml) / (W - ml - mr), 0, 1) * M_;
+    let bi = 0, bd = Infinity; pts.forEach((p, i) => { const d = Math.abs(p.m - m); if (d < bd) { bd = d; bi = i; } }); show(bi);
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("focus", () => show(cur)); svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", ev => {
+    const per = Math.max(1, Math.round(12 / Math.max(1, pts[1] ? pts[1].m : 1)));
+    if (ev.key === "ArrowRight") { show(cur + per); ev.preventDefault(); } else if (ev.key === "ArrowLeft") { show(cur - per); ev.preventDefault(); }
+  });
+}
+// Linjediagram over tid. lines: [{navn, color, v: [...], strong}], dates: [...] (ISO), fmt: verdi -> tekst
+function drawLines(el, dates, lines, opts) {
+  charts[el.id] = { el, fn: drawLines, args: [dates, lines, opts], w: Math.round(el.clientWidth) };
+  const W = Math.max(300, el.clientWidth), H = W < 560 ? 240 : 300, ml = 64, mr = 16, mt = 12, mb = 28, n = dates.length;
+  if (n < 2) { el.innerHTML = ""; return; }
+  let lo = Infinity, hi = -Infinity;
+  for (const l of lines) for (const v of l.v) if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (opts.zero != null) { lo = Math.min(lo, opts.zero); hi = Math.max(hi, opts.zero); }
+  const pad = (hi - lo) * 0.06 || hi * 0.05 || 1;
+  const ticks = niceTicks(Math.max(0, lo - pad), hi + pad, 4), yMin = ticks[0], yMax = ticks[ticks.length - 1];
+  const X = i => ml + (i / (n - 1)) * (W - ml - mr), Y = v => mt + (1 - (v - yMin) / (yMax - yMin)) * (H - mt - mb);
+  let s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(opts.label || "Utvikling over tid") + '">';
+  for (const b of opts.bands || []) { const x0 = X(b.i0), x1 = X(b.i1); if (x1 > x0) s += '<rect class="crisis-band" x="' + x0 + '" y="' + mt + '" width="' + (x1 - x0) + '" height="' + (H - mt - mb) + '"/>'; }
+  for (const t of ticks) s += '<line class="grid" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(t) + '" y2="' + Y(t) + '"/><text class="tick" x="' + (ml - 8) + '" y="' + (Y(t) + 4) + '" text-anchor="end">' + esc(opts.fmtAxis ? opts.fmtAxis(t) : krAxis(t)) + "</text>";
+  if (opts.zero != null) s += '<line class="zero" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(opts.zero) + '" y2="' + Y(opts.zero) + '"/>';
+  // årstall på x-aksen
+  const y0 = +dates[0].slice(0, 4), y1 = +dates[n - 1].slice(0, 4), span = y1 - y0, ystep = span <= 2 ? 0 : span <= 6 ? 1 : span <= 12 ? 2 : 4;
+  if (ystep) { for (let i = 1; i < n; i++) { const y = +dates[i].slice(0, 4); if (y !== +dates[i - 1].slice(0, 4) && (y - y0) % ystep === 0) s += '<text class="tick" x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + y + "</text>"; } }
+  else { s += '<text class="tick" x="' + X(0) + '" y="' + (H - 8) + '" text-anchor="start">' + esc(dateNo(dates[0])) + '</text><text class="tick" x="' + X(n - 1) + '" y="' + (H - 8) + '" text-anchor="end">' + esc(dateNo(dates[n - 1])) + "</text>"; }
+  const order = lines.slice().sort((a, b) => (a.strong ? 1 : 0) - (b.strong ? 1 : 0));
+  for (const l of order) {
+    let d = "", pen = false;
+    l.v.forEach((v, i) => { if (!isFinite(v)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1); pen = true; });
+    s += '<path class="ln' + (l.strong ? "" : " thin") + '" d="' + d + '" stroke="' + l.color + '"' + (l.dash ? ' stroke-dasharray="5 4"' : "") + "/>";
+  }
+  s += '<line class="xhair" x1="0" x2="0" y1="' + mt + '" y2="' + (H - mb) + '" visibility="hidden"/>';
+  s += '<line class="axis" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + (H - mb) + '" y2="' + (H - mb) + '"/>';
+  s += '<rect x="' + ml + '" y="' + mt + '" width="' + (W - ml - mr) + '" height="' + (H - mt - mb) + '" fill="transparent"/></svg><div class="tip" hidden></div>';
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = svg.querySelector(".xhair");
+  svg.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * (W / r.width), i = Math.round(clamp((x - ml) / (W - ml - mr), 0, 1) * (n - 1));
+    xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = '<div class="tip-h">' + esc(dateNo(dates[i])) + "</div>" + lines.map(l => '<div class="tip-row"><i style="background:' + l.color + '"></i><b>' + esc(isFinite(l.v[i]) ? (opts.fmt ? opts.fmt(l.v[i]) : kr(l.v[i])) : "–") + "</b> " + esc(l.navn) + "</div>").join("");
+    tip.hidden = false; placeTip(el, tip, X(i), mt + 10, W);
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); });
+}
+function drawFront(el, F) {
+  charts.front = { el, fn: drawFront, args: [F], w: Math.round(el.clientWidth) };
+  const W = Math.max(300, el.clientWidth), H = W < 560 ? 300 : 360, ml = 48, mr = 18, mt = 14, mb = 40;
+  const vols = [...F.assets.map(a => a.vol), ...F.front.map(p => p.vol), F.mix ? F.mix.vol : 0, F.plan.vol];
+  const mus = [...F.assets.map(a => a.mu), ...F.front.map(p => p.mu), F.safe.mu, F.plan.mu];
+  const xt = niceTicks(0, Math.max(...vols) * 1.04, 5), xMax = xt[xt.length - 1];
+  const yt = niceTicks(Math.min(...mus) - 0.003, Math.max(...mus) + 0.003, 5), yMin = yt[0], yMax = yt[yt.length - 1];
+  const X = v => ml + (v / xMax) * (W - ml - mr), Y = m => mt + (1 - (m - yMin) / (yMax - yMin)) * (H - mt - mb);
+  let s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Risiko og forventet avkastning for fondene og aksjene du har valgt">';
+  const yd = (yt[1] - yt[0]) * 100 < 0.999 ? 1 : 0;
+  for (const t of yt) s += '<line class="grid" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(t) + '" y2="' + Y(t) + '"/><text class="tick" x="' + (ml - 8) + '" y="' + (Y(t) + 4) + '" text-anchor="end">' + nfd(yd).format(t * 100) + " %</text>";
+  for (const t of xt) s += '<text class="tick" x="' + X(t) + '" y="' + (H - mb + 16) + '" text-anchor="middle">' + NF0.format(t * 100) + " %</text>";
+  s += '<text class="tick" x="' + (ml + (W - ml - mr) / 2) + '" y="' + (H - 4) + '" text-anchor="middle">Svingning per år (standardavvik)</text>';
+  s += '<line class="axis" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + (H - mb) + '" y2="' + (H - mb) + '"/>';
+  if (F.mix) s += '<line class="cal" x1="' + X(F.safe.vol) + '" y1="' + Y(F.safe.mu) + '" x2="' + X(F.mix.vol) + '" y2="' + Y(F.mix.mu) + '"/>';
+  if (F.front.length > 1) s += '<polyline class="front" points="' + F.front.map(p => X(p.vol) + "," + Y(p.mu)).join(" ") + '"/>';
+  const pts = [];
+  for (const a of F.assets) pts.push({ x: X(a.vol), y: Y(a.mu), html: "<b>" + esc(a.navn) + "</b>", sub: "Svingning " + pct(a.vol, 1) + " · forventet " + pct(a.mu, 1), fill: "var(--" + (a.t === "fond" ? "fond" : a.t === "rente" ? "rente" : "aksje") + ")", lab: a.kort });
+  pts.push({ x: X(0), y: Y(S.rf), html: "<b>Sparekonto</b>", sub: "Ingen svingning · " + pct(S.rf, 1) + " rente", fill: "var(--spare)", lab: "Sparekonto" });
+  for (const p of pts) s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="4.5" fill="' + p.fill + '" stroke="var(--surface)" stroke-width="2"/>';
+  if (F.mix) { s += '<circle cx="' + X(F.mix.vol) + '" cy="' + Y(F.mix.mu) + '" r="6.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/>'; pts.push({ x: X(F.mix.vol), y: Y(F.mix.mu), html: "<b>Investeringene dine</b>", sub: "Fond og aksjer i planen · svingning " + pct(F.mix.vol, 1) + " · forventet " + pct(F.mix.mu, 1), lab: "Investeringene", strong: true }); }
+  s += '<circle cx="' + X(F.plan.vol) + '" cy="' + Y(F.plan.mu) + '" r="7" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>';
+  pts.push({ x: X(F.plan.vol), y: Y(F.plan.mu), html: "<b>Planen din</b>", sub: "Med den trygge delen · svingning " + pct(F.plan.vol, 1) + " · forventet " + pct(F.plan.mu, 1), lab: "Planen din", strong: true });
+  const order = [...pts].sort((a, b) => (b.strong ? 1 : 0) - (a.strong ? 1 : 0)), boxes = [];
+  const fits = b => b.x0 >= ml - 4 && b.x1 <= W - 2 && b.y0 >= 0 && b.y1 <= H - mb - 2 && !boxes.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  for (const p of order) {
+    const w = p.lab.length * (p.strong ? 6.6 : 6.1) + 4, h = 13;
+    const cand = [{ x: p.x + 9, y: p.y - 6, a: "start" }, { x: p.x - 9, y: p.y - 6, a: "end" }, { x: p.x + 9, y: p.y + 14, a: "start" }, { x: p.x - 9, y: p.y + 14, a: "end" }, { x: p.x, y: p.y - 12, a: "middle" }];
+    for (const c of cand) {
+      const x0 = c.a === "start" ? c.x : c.a === "end" ? c.x - w : c.x - w / 2, b = { x0, x1: x0 + w, y0: c.y - h + 3, y1: c.y + 3 };
+      if (fits(b)) { boxes.push(b); s += '<text class="' + (p.strong ? "lab" : "lab-m") + '" x="' + c.x + '" y="' + c.y + '" text-anchor="' + c.a + '">' + esc(p.lab) + "</text>"; break; }
+    }
+  }
+  s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent"/></svg><div class="tip" hidden></div>';
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip");
+  svg.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * (W / r.width), y = (ev.clientY - r.top) * (H / r.height);
+    let best = null, bd = 30;
+    for (const p of pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+    if (!best && F.front.length > 1) for (const p of F.front) { const d = Math.hypot(X(p.vol) - x, Y(p.mu) - y); if (d < 16 && d < bd) { bd = d; best = { x: X(p.vol), y: Y(p.mu), html: "<b>Effisient front</b>", sub: "Forventet " + pct(p.mu, 1) + " krever minst " + pct(p.vol, 1) + " svingning" }; } }
+    if (!best) { tip.hidden = true; return; }
+    tip.innerHTML = "<div>" + best.html + '</div><div class="tip-h" style="margin:3px 0 0">' + best.sub + "</div>";
+    tip.hidden = false; placeTip(el, tip, best.x, best.y, W);
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; });
+}
+const resizeObs = new ResizeObserver(entries => {
+  for (const e of entries) for (const k of Object.keys(charts)) {
+    const c = charts[k], cw = Math.round(e.contentRect.width);
+    if (c.el === e.target && cw > 0 && c.w !== cw) c.fn(c.el, ...c.args);
+  }
+});
+
+/* ---------- Krisetest (felles) ---------- */
+function crisisHTML(rows, amount, who) {
+  const max = Math.max(...rows.map(r => Math.max(r.plan, r.ref)), 0.01);
+  let h = "";
+  for (const r of rows) {
+    const rec = r.plan < 0.005 ? "Ingen fall av betydning" : r.rec == null ? "Ikke tilbake ennå" : "Tilbake etter " + fmtMonths(r.rec);
+    h += '<div class="cr"><div class="cr-head"><b>' + esc(r.navn) + " " + esc(r.tid) + "</b><span>" + rec + "</span></div>" +
+      '<div class="cr-line"><span class="who">' + esc(who) + '</span><div><div class="cr-bar" style="width:' + (100 * r.plan / max).toFixed(1) + '%"></div></div><span class="cr-val"><b>−' + pct(r.plan) + '</b><span class="kr-loss"> · ' + kr(r.plan * amount) + "</span></span></div>" +
+      '<div class="cr-line"><span class="who">Oslo Børs</span><div><div class="cr-bar ref" style="width:' + (100 * r.ref / max).toFixed(1) + '%"></div></div><span class="cr-val">−' + pct(r.ref) + "</span></div></div>";
+  }
+  return h;
+}
+
+/* ---------- Rendering: plan ---------- */
+let lastPlan = null, lastSim = null, lastAdjPts = null, lastMonthly = null;
+function renderPlan() {
+  const P = getPlan(); lastPlan = P;
+  const months = S.years * 12;
+  const title = $("#r-title"), alloc = $("#r-alloc"), pill = $("#r-profile");
+  if (!P) {
+    title.textContent = "Velg hva du vil eie";
+    alloc.innerHTML = '<p class="empty">Velg minst ett fond, én aksje eller rentefond i steg 3, så lager vi et forslag.</p>';
+    pill.hidden = true; $("#bottombar").hidden = true; return;
+  }
+  const mu = muNet(P, P.mu), adjEnd = adjFor(P, months, S.lump);
+  let monthly = S.monthly;
+  if (S.mode === "maal") { const s0 = runSim(mu, P.vol, P.hist, months, S.lump, 0, planCache.key); monthly = M.solveGoal(s0, S.goal, S.goalConf, adjEnd); }
+  const sim = runSim(mu, P.vol, P.hist, months, S.lump, monthly, planCache.key); lastSim = sim;
+  // juster forløpene for skatt og prisstigning
+  const pts = sim.pts.map(p => {
+    if (!S.tax && !S.real) return p;
+    const f = adjFor(P, p.m, S.lump), mn = monthly;
+    return { m: p.m, inv: p.inv, p10: f(p.p10, p.inv, mn), p50: f(p.p50, p.inv, mn), p90: f(p.p90, p.inv, mn) };
+  });
+  lastAdjPts = pts;
+  const end = pts[pts.length - 1];
+  let below = 0; for (let i = 0; i < M.NSIM; i++) { const v = adjEnd ? adjEnd(sim.V[i], sim.inv, monthly) : sim.V[i]; if (v < sim.inv) below++; }
+  const pBelow = below / M.NSIM, pGoal = S.mode === "maal" ? M.probGoal(sim, S.goal, adjEnd) : 0;
+
+  // Fordeling
+  title.textContent = "Slik kan du fordele " + kr(S.lump) + (monthly > 0 ? " og " + kr(monthly) + " i måneden" : "");
+  const cfg = cfgOf();
+  pill.hidden = false; pill.textContent = cfg.riskMode === "vol" ? "Svingning " + pct(S.targetVol, 1) : cfg.riskMode === "mu" ? "Avkastning " + pct(S.targetMu, 1) : P.risky.length ? PROFILER[S.profile - 1].navn : "Bare trygt";
+  const idx = id => P.ids.indexOf(id);
+  const fShare = P.funds.reduce((s, id) => s + P.w[idx(id)], 0), sShare = P.stocks.reduce((s, id) => s + P.w[idx(id)], 0), bShare = P.b > 0 ? P.w[idx("RENTE")] : 0;
+  const parts = [{ navn: "Sparekonto", c: "spare", v: P.cash, kr: P.cash * S.lump }];
+  if (P.b > 0) parts.push({ navn: "Rentefond", c: "rente", v: bShare, kr: bShare * S.lump });
+  if (P.funds.length) parts.push({ navn: "Fond", c: "fond", v: fShare, kr: fShare * S.lump });
+  if (P.stocks.length) parts.push({ navn: "Enkeltaksjer", c: "aksje", v: sShare, kr: sShare * S.lump });
+  const rows = [];
+  if (P.cash > 0.0005) rows.push({ navn: "Sparekonto", sub: pct(S.rf, 1) + " rente", c: "spare", w: P.cash, rc: 0, engang: P.cash * S.lump, mnd: P.cash * monthly });
+  const assetRows = P.ids.map((id, i) => {
+    const a = D.A.get(id), w = P.w[i], t = a.t;
+    let sub = t === "fond" ? "Indeksfond" : t === "rente" ? "Statsobligasjoner, ca. 3 år" : a.sektor + " · " + id;
+    if (t === "aksje" && a.last > 0 && w * S.lump >= a.last) sub += " · ca. " + NF0.format(Math.floor(w * S.lump / a.last)) + " aksjer";
+    const why = S.adv ? "Svinger " + pct(P.st.vol[i], 0) + " i året · forventet " + pct(P.st.mu[i], 1) : "";
+    return { navn: a.navn, sub, why, c: t === "fond" ? "fond" : t === "rente" ? "rente" : "aksje", w, rc: Math.max(0, P.rc[i]), engang: w * S.lump, mnd: w * monthly, t };
+  });
+  const rank = { rente: 0, fond: 1, aksje: 2 };
+  assetRows.sort((x, y) => (x.t === y.t ? y.w - x.w : rank[x.t] - rank[y.t]));
+  rows.push(...assetRows.filter(r => r.w > 0.0005));
+  let notes = "";
+  if (S.years < 3 && P.a > 0.3) notes += note("Penger du trenger innen tre år, bør stort sett stå trygt. Vurder en forsiktigere profil.");
+  if (P.note === "maks") notes += note(cfg.method === "mv" ? "Målet ditt ligger over det fondene og aksjene dine kan gi. Planen bruker det høyeste den effisiente fronten gir." : "Målet er høyere enn det investeringene dine kan gi med denne metoden. Alt er investert. Prøv Markowitz, eller legg til mer risikofylte plasseringer.");
+  if (P.note === "lav" || P.note === "lavmu") notes += '<p class="plain-note">Selv den trygge delen alene ' + (P.note === "lav" ? "svinger mer enn målet ditt" : "gir mer enn målet ditt") + ". Derfor står alt trygt.</p>";
+  if (cfg.method === "mv" && P.stocks.length && sShare < 0.02) notes += '<p class="plain-note">Markowitz gir enkeltaksjene nesten ingenting. Med CAPM får du ikke betalt for risiko du kan spre bort. Legg inn en mening under «Modellen» hvis du tror noe annet.</p>';
+  if (P.b > 0 && P.st.mu[idx("RENTE")] < S.rf) notes += '<p class="plain-note">Rentefondet ventes nå å gi ' + pct(P.st.mu[idx("RENTE")], 1) + ", litt mindre enn sparekontoen, fordi treårsrenten er lavere enn styringsrenten. Det svinger også litt.</p>";
+  let ddText;
+  if (!P.risky.length) ddText = "Alt står trygt.";
+  else if (cfg.riskMode === "fall" && isFinite(PROFILER[S.profile - 1].L)) ddText = P.a >= 0.999 ? "Selv med alt i fond og aksjer falt denne fordelingen ikke mer enn <b>" + pct(P.dd) + "</b> siden 2008. Det passer profilen din." : "Med denne fordelingen falt verdien aldri mer enn <b>" + pct(P.dd) + "</b> fra topp til bunn siden 2008. Det passer profilen din, som tåler rundt " + pct(PROFILER[S.profile - 1].L) + ".";
+  else ddText = "Det største fallet siden 2008 med denne fordelingen var <b>" + pct(P.dd) + "</b> fra topp til bunn.";
+  alloc.innerHTML = segBar(parts) + positions(rows) +
+    '<p class="plain-note">' + ddText + " Grønn stolpe viser hvor mye av svingningene hver plassering står for. <button type=\"button\" class=\"link-btn\" data-scroll=\"m-w\">Hvorfor disse vektene?</button></p>" + notes;
+
+  // Fremtid
+  const lab = adjLabel();
+  $("#r-sim-title").textContent = "Om " + S.years + " år, middels utfall" + (lab ? " (" + lab + ")" : "");
+  $("#r-median").textContent = kr(end.p50);
+  const gain = end.p50 - end.inv;
+  $("#r-median-sub").innerHTML = "Du setter inn <b>" + kr(end.inv) + "</b>. Middels gevinst <b>" + skr(gain) + "</b>.";
+  $("#fan-legend").innerHTML = '<span><i class="k-band"></i>8 av 10 forløp</span><span><i class="k-line"></i>Middels</span><span><i class="k-inv"></i>Satt inn</span>' + (S.mode === "maal" ? '<span><i class="k-goal"></i>Sparemål</span>' : "");
+  drawFan($("#fan"), pts, months, S.mode === "maal" ? S.goal : 0);
+  $("#r-stats").innerHTML =
+    '<div class="stat"><div class="s-l">' + (S.mode === "maal" ? "Sjanse for å nå målet" : "Sjanse for å ende under det du satte inn") + '</div><div class="s-v">' + probText(S.mode === "maal" ? pGoal : pBelow) + '</div><div class="s-s">etter ' + S.years + " år</div></div>" +
+    '<div class="stat"><div class="s-l">Dårlig utfall</div><div class="s-v">' + kr(end.p10) + '</div><div class="s-s">1 av 10 ender lavere</div></div>' +
+    '<div class="stat"><div class="s-l">Godt utfall</div><div class="s-v">' + kr(end.p90) + '</div><div class="s-s">1 av 10 ender høyere</div></div>';
+  const simType = S.adv ? S.sim : "boot";
+  $("#r-sim-note").innerHTML = (P.risky.length ? "Underveis falt verdien på det meste mer enn <b>" + pct(sim.dd50) + "</b> i halvparten av forløpene, og mer enn <b>" + pct(sim.dd90) + "</b> i 1 av 10. " : "") +
+    (simType === "boot" ? "Forløpene er satt sammen av ekte uker fra 2008 til i dag." : "Forløpene bruker normalfordelt avkastning.") +
+    (S.tax ? " Skatt: aksjesparekonto, alt tas ut ved slutten." : "") + (S.real ? " Prisstigning " + pctTrim(S.infl) + " i året." : "");
+  if (!$("#fan-table").hidden) renderFanTable();
+
+  if (S.mode === "maal") {
+    $("#goal-answer").innerHTML = monthly <= 0
+      ? "<strong>Du trenger ikke spare mer</strong>Det du har nå, når målet i " + pct(S.goalConf) + " av forløpene."
+      : "Du må spare omtrent<strong>" + kr(monthly) + " i måneden</strong>for å nå " + kr(S.goal) + (lab ? " " + lab : "") + " om " + S.years + " år i " + pct(S.goalConf) + " av forløpene.";
+  }
+
+  // Krisetest
+  const cr = M.crisisTable(D, P.idx), amount = S.lump;
+  const worst = cr.reduce((a, b) => (b.plan > a.plan ? b : a), cr[0]);
+  $("#r-crisis-lede").innerHTML = "Fordelingen holdt fast gjennom fire ekte kriser, med ukekurser. Verst var " + esc(worst.navn.toLowerCase()) + ": da kunne " + kr(amount) + " ha falt til rundt <b>" + kr(amount * (1 - worst.plan)) + "</b> før det snudde.";
+  $("#r-crisis").innerHTML = crisisHTML(cr, amount, "Planen din");
+  lastMonthly = monthly;
+  renderCost(P, monthly, months);
+
+  if (S.adv) {
+    renderCompare(P, end, monthly, months);
+    if ($("#detaljer").open) renderDetails(P);
+    if ($("#wf-card").open) renderWF();
+    if ($("#fx-card").open) renderFX();
+  }
+  $("#bb-text").innerHTML = "<b>" + pct(1 - P.cash) + "</b> investert · middels om " + S.years + " år: <b>" + kr(end.p50) + "</b>";
+  updateBottomBar();
+}
+
+function renderFanTable() {
+  const pts = lastAdjPts, sim = lastSim; if (!pts || !sim) return;
+  const yrs = sim.months / 12, step = yrs > 20 ? 5 : yrs > 10 ? 2 : 1;
+  let h = "<table><thead><tr><th>År</th><th>Satt inn</th><th>Dårlig utfall</th><th>Middels</th><th>Godt utfall</th></tr></thead><tbody>";
+  for (const p of pts) if (p.m > 0 && p.m % 12 === 0 && ((p.m / 12) % step === 0 || p.m === sim.months)) h += "<tr><td>" + p.m / 12 + "</td><td>" + kr(p.inv) + "</td><td>" + kr(p.p10) + "</td><td>" + kr(p.p50) + "</td><td>" + kr(p.p90) + "</td></tr>";
+  $("#fan-table").innerHTML = h + "</tbody></table>";
+}
+
+function altOutcome(like, mu, vol, hist, months, monthly) {
+  const sim = (S.adv ? S.sim : "boot") === "norm" ? M.simNormal(muNet(like, mu), vol, months, S.lump, monthly) : M.simBoot(hist, 1, muNet(like, mu), months, S.lump, monthly, 13);
+  const f = adjFor(like, months, S.lump), e = sim.end;
+  return f ? { p50: f(e.p50, e.inv, monthly), p10: f(e.p10, e.inv, monthly) } : e;
+}
+function renderCompare(P, end, monthly, months) {
+  const rowsH = [];
+  const rfn = S.rf * (S.tax ? 1 - M.SKATT_RENTE : 1), rm = Math.pow(1 + rfn, 1 / 12) - 1;
+  let so = S.lump; for (let t = 0; t < months; t++) so = (so + monthly) * (1 + rm);
+  if (S.real) so *= M.realFactor(S.infl, months);
+  rowsH.push("<tr><td>Bare sparekonto<br><small>" + pct(S.rf, 1) + " rente</small></td><td>" + kr(so) + "</td><td>" + kr(so) + "</td><td>0 %</td></tr>");
+  rowsH.push('<tr class="hl"><td>Planen din<br><small>' + pct(1 - P.cash) + " investert</small></td><td>" + kr(end.p50) + "</td><td>" + kr(end.p10) + "</td><td>−" + pct(P.dd) + "</td></tr>");
+  let verdict = "";
+  if (D.A.has("GLOBAL") && P.risky.length) {
+    const g = M.buildStats(D, ["GLOBAL"], cfgOf()), volG = g.vol[0], muG = g.mu[0], aG = Math.min(1, P.vol / volG);
+    const like = { a: aG, b: 0, cash: 1 - aG };
+    const idxG = M.planIndex(D, D.A.get("GLOBAL").rx, aG, D.cashW), histG = new Float64Array(D.N);
+    for (let t = 1; t < D.N; t++) histG[t] = idxG[t] / idxG[t - 1] - 1;
+    const o = altOutcome(like, S.rf + aG * (muG - S.rf), aG * volG, histG, months, monthly);
+    const ddA = M.maxDD(idxG, 0, D.N - 1).dd;
+    rowsH.push("<tr><td>Globalt fond + sparekonto<br><small>Samme svingning, " + pct(aG) + " i fond</small></td><td>" + kr(o.p50) + "</td><td>" + kr(o.p10) + "</td><td>−" + pct(ddA) + "</td></tr>");
+    const diff = o.p50 - end.p50, rel = diff / end.p50, ddDiff = ddA - P.dd, fall = " (−" + pct(ddA) + " mot −" + pct(P.dd) + " for planen din)";
+    if (rel > 0.01) verdict = "Et globalt indeksfond med like mye svingning gir <b>" + kr(diff) + " mer</b> i middels utfall" + (ddDiff < -0.02 ? " og falt mindre i krisene siden 2008" + fall + "." : ".") + " Enkeltaksjer gir ekstra svingning som du ikke får betalt for.";
+    else if (rel < -0.01) verdict = "Planen din gir <b>" + kr(-diff) + " mer</b> i middels utfall enn et globalt fond med like mye svingning, fordi den sprer pengene på flere markeder." + (ddDiff < -0.02 ? " Men det globale fondet falt mindre i krisene siden 2008" + fall + ", blant annet fordi kronen svekker seg når børsene faller." : "");
+    else verdict = "Planen din gir omtrent det samme som et globalt indeksfond med like mye svingning." + (ddDiff < -0.02 ? " Det globale fondet falt mindre i krisene siden 2008" + fall + "." : "");
+    if (ddDiff > 0.02) verdict += " Til gjengjeld har planen din falt mindre i krisene siden 2008.";
+  }
+  const lab = adjLabel();
+  $("#r-compare").innerHTML = '<div class="tbl-wrap"><table><thead><tr><th>Alternativ</th><th>Middels om ' + S.years + " år" + '</th><th>Dårlig utfall</th><th>Største fall siden 2008</th></tr></thead><tbody>' + rowsH.join("") + "</tbody></table></div>" + (lab ? '<p class="hint">Beløpene er ' + lab + ".</p>" : "") + (verdict ? '<p class="verdict">' + verdict + "</p>" : "");
+}
+
+function renderDetails(P) {
+  if (!P) return;
+  const st = P.st, ri = P.risky.map(id => P.ids.indexOf(id));
+  const front = P.risky.length > 1 ? M.frontier(M.sub(st.C, ri), ri.map(i => st.mu[i]), cfgOf().cap) : [];
+  const iR = P.ids.indexOf("RENTE");
+  const F = { assets: [], front, mix: P.mix, plan: { vol: P.vol, mu: P.mu }, safe: { vol: iR >= 0 ? P.b * st.vol[iR] : 0, mu: P.muS } };
+  P.ids.forEach((id, i) => { const a = D.A.get(id); F.assets.push({ navn: a.navn, kort: a.t === "fond" ? a.navn.replace(/indeksfond,?\s*/i, "").replace(/^\s+|\s+$/g, "") || a.navn : a.t === "rente" ? "Rentefond" : id, t: a.t, vol: st.vol[i], mu: st.mu[i] }); });
+  $("#front-legend").innerHTML = '<span><i class="k-dot" style="background:var(--fond)"></i>Fond</span><span><i class="k-dot" style="background:var(--aksje)"></i>Aksjer</span>' + (iR >= 0 ? '<span><i class="k-dot" style="background:var(--rente)"></i>Rentefond</span>' : "") + '<span><i class="k-dot" style="background:var(--spare)"></i>Sparekonto</span><span><i class="k-line" style="background:var(--ink)"></i>Effisient front</span><span><i class="k-ring"></i>Investeringene</span><span><i class="k-dot" style="background:var(--accent)"></i>Planen din</span>';
+  drawFront($("#front"), F);
+  const hasViews = st.viewsUsed.length > 0;
+  let h = "<table><thead><tr><th>Navn</th><th>Siste " + S.histYears + " år, per år</th><th>Svingning</th><th>Beta (justert)</th><th>CAPM</th>" + (hasViews ? "<th>Med meninger</th>" : "") + "<th>Andel av pengene</th><th>Andel av svingningene</th></tr></thead><tbody>";
+  h += "<tr><td>Sparekonto</td><td>–</td><td>0 %</td><td>0</td><td>" + pct(S.rf, 1) + "</td>" + (hasViews ? "<td>–</td>" : "") + "<td>" + pct(P.cash, 1) + "</td><td>0 %</td></tr>";
+  P.ids.forEach((id, i) => { const a = D.A.get(id); h += "<tr><td>" + esc(a.navn) + " <small>" + (a.t === "aksje" ? esc(id) : a.t) + "</small></td><td>" + (isFinite(st.cagr[i]) ? pct(st.cagr[i], 1) : "–") + "</td><td>" + pct(st.vol[i], 1) + "</td><td>" + nfd(2).format(st.beta[i]) + " (" + nfd(2).format(st.bAdj[i]) + ")</td><td>" + pct(st.muCapm[i], 1) + "</td>" + (hasViews ? "<td>" + pct(st.mu[i], 1) + "</td>" : "") + "<td>" + pct(P.w[i], 1) + "</td><td>" + pct(Math.max(0, P.rc[i]), 1) + "</td></tr>"; });
+  h += '<tr class="hl"><td>Planen din</td><td>–</td><td>' + pct(P.vol, 1) + "</td><td>–</td><td>" + pct(P.mu, 1) + "</td>" + (hasViews ? "<td></td>" : "") + "<td>100 %</td><td>100 %</td></tr>";
+  $("#r-table").innerHTML = h + "</tbody></table>";
+  $("#r-table-note").textContent = (cfgOf().shrink ? "Samvariasjonen er krympet med δ = " + nfd(2).format(st.delta) + " mot snittkorrelasjonen " + nfd(2).format(st.rbar || 0) + ". " : "Samvariasjonen er målt uten krymping. ") + "Beta er målt mot OBX. Fond får beta 1 i CAPM fordi de er brede markeder.";
+}
+
+let wfCache = { key: "", res: null };
+const WF_NAMES = { erc: "Lik risiko", mv: "Markowitz (maks Sharpe)", minvar: "Lavest risiko", ew: "Lik vekt (1/N)", obx: "Bare Oslo Børs (OBX)" };
+const WF_COLORS = { erc: "var(--accent)", mv: "var(--fond)", minvar: "var(--rente)", ew: "var(--aksje)", obx: "var(--ref)" };
+function renderWF() {
+  const cfg = cfgOf(), key = JSON.stringify([cfg.funds, cfg.stocks, cfg.stockShare, cfg.histYears, cfg.shrink, cfg.cap, cfg.mrp, cfg.fee]);
+  if (wfCache.key !== key) wfCache = { key, res: M.walkForward(D, cfg) };
+  const R = wfCache.res, body = $("#wf-body");
+  if (!R) { body.innerHTML = '<p class="empty">Velg fond eller aksjer for å teste.</p>'; return; }
+  const ms = ["erc", "mv", "minvar", "ew", "obx"], t0 = R.t0, dates = D.uker.slice(t0), mine = cfg.method === "mv" ? "mv" : cfg.method === "ew" ? "ew" : "erc";
+  const best = ms.reduce((a, b) => R.res[b].sharpe > R.res[a].sharpe ? b : a, ms[0]);
+  let h = '<p class="hero-sub">100 kr satt inn i januar ' + R.start.slice(0, 4) + ". Hvert nyttår er fordelingen regnet ut på nytt med bare kurser fra før datoen (" + R.rebal + " ganger). Ingen sparekonto, bare fond og aksjer du har valgt.</p>";
+  h += '<div class="legend">' + ms.map(m => '<span><i class="k-lineb" style="background:' + WF_COLORS[m] + '"></i>' + WF_NAMES[m] + "</span>").join("") + "</div><div class=\"chart\" id=\"wf-chart\"></div>";
+  h += '<div class="tbl-wrap"><table class="wf-table"><thead><tr><th>Metode</th><th>Per år</th><th>Svingning</th><th>Største fall</th><th>Sharpe</th></tr></thead><tbody>' +
+    ms.map(m => { const r = R.res[m]; return "<tr" + (m === mine ? ' class="hl"' : "") + "><td>" + WF_NAMES[m] + (m === mine ? " <small>planen din</small>" : "") + "</td><td>" + pct(r.cagr, 1) + "</td><td>" + pct(r.vol, 1) + "</td><td>−" + pct(r.dd) + "</td><td>" + nfd(2).format(r.sharpe) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  h += '<p class="verdict">Best avkastning per svingning (Sharpe) siden ' + R.start.slice(0, 4) + ": <b>" + WF_NAMES[best] + "</b>. Sharpe = avkastning over sparerenten delt på svingningen.</p>";
+  h += '<p class="hint">Forsiktig med konklusjoner: aksjene i listen er de som finnes i dag (overlevelsesskjevhet), og 15 år er kort tid. Lik vekt gjør det ofte bra fordi den ikke prøver å anslå noe.</p>';
+  body.innerHTML = h;
+  const el = $("#wf-chart");
+  drawLines(el, dates, ms.map(m => ({ navn: WF_NAMES[m], color: WF_COLORS[m], v: Array.from(R.res[m].idx.slice(t0), x => 100 * x), strong: m === mine })), { label: "Testen på historiske data", fmt: v => NF0.format(v) + " kr", fmtAxis: v => NF0.format(v) });
+  resizeObs.observe(el);
+}
+function renderFX() {
+  const ids = ["GLOBAL", "GLOBAL_H", "USA", "NORGE"].filter(id => D.A.has(id)); if (!ids.length) return;
+  const st = M.buildStats(D, ids, cfgOf()), iN = ids.indexOf("NORGE");
+  const fin = M.KRISER[0], i0 = M.weekIndex(D, fin.fra), i1 = M.weekIndex(D, fin.til);
+  let h = '<div class="tbl-wrap"><table><thead><tr><th>Fond</th><th>Svingning</th><th>Korrelasjon med Oslo Børs</th><th>Fall i finanskrisen</th><th>Største fall siden 2008</th></tr></thead><tbody>';
+  ids.forEach((id, i) => {
+    const v = M.planIndex(D, D.A.get(id).rx, 1, D.cashW);
+    h += "<tr><td>" + esc(nm(id)) + "</td><td>" + pct(st.vol[i], 1) + "</td><td>" + nfd(2).format(st.C[i][iN] / (st.vol[i] * st.vol[iN])) + "</td><td>−" + pct(M.maxDD(v, i0, i1).dd) + "</td><td>−" + pct(M.maxDD(v, 0, D.N - 1).dd) + "</td></tr>";
+  });
+  h += "</tbody></table></div>";
+  h += '<p class="verdict">Kronen svekker seg ofte når børsene faller. Da stiger dollaren, og et globalt fond i kroner faller mindre enn det samme fondet sikret mot valuta. Valutasikring gir mindre svingning i rolige tider, men fjerner denne støtdemperen i krisene.</p>';
+  h += '<p class="hint">Det valutasikrede fondet er anslått fra kursen i dollar uten renteforskjellen mellom kroner og dollar.</p>';
+  $("#fx-body").innerHTML = h;
+}
+
+/* ---------- Rendering: sjekk det du eier ---------- */
+function holdOptions(sel) {
+  let h = '<optgroup label="Indeksfond">';
+  for (const a of assetsOf("fond")) h += '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(a.navn) + "</option>";
+  h += '</optgroup><optgroup label="Rentefond">';
+  for (const a of assetsOf("rente")) h += '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(a.navn) + "</option>";
+  h += "</optgroup>";
+  const bySec = {};
+  for (const a of assetsOf("aksje")) (bySec[a.sektor] = bySec[a.sektor] || []).push(a);
+  for (const sec of Object.keys(bySec).sort((x, y) => x.localeCompare(y, "nb"))) {
+    h += '<optgroup label="' + esc(sec) + '">';
+    for (const a of bySec[sec].sort((x, y) => x.navn.localeCompare(y.navn, "nb"))) h += '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(a.navn) + " (" + a.id + ")</option>";
+    h += "</optgroup>";
+  }
+  return h + '<optgroup label="Annet"><option value="ANNEN"' + (sel === "ANNEN" ? " selected" : "") + ">Annen aksje på Oslo Børs</option></optgroup>";
+}
+function renderHoldInputs() {
+  $("#hold-cash").value = NF0.format(H.cash || 0);
+  $("#hold-ex").hidden = !H.example;
+  $("#hold-rows").innerHTML = H.rows.map((r, i) =>
+    '<div class="hold-row"><label class="vh" for="hold-id-' + i + '">Fond eller aksje ' + (i + 1) + '</label><select id="hold-id-' + i + '" data-i="' + i + '">' + holdOptions(r.id) + "</select>" +
+    '<label class="vh" for="hold-kr-' + i + '">Beløp</label><div class="money"><input id="hold-kr-' + i + '" data-i="' + i + '" inputmode="numeric" autocomplete="off" value="' + NF0.format(r.kr || 0) + '"><span>kr</span></div>' +
+    '<button type="button" class="x-btn" data-del="' + i + '" aria-label="Fjern rad ' + (i + 1) + '">×</button></div>').join("");
+}
+function renderHold() {
+  const rowsIn = new Map();
+  for (const r of H.rows) if (r.kr > 0 && D.A.has(r.id)) rowsIn.set(r.id, (rowsIn.get(r.id) || 0) + r.kr);
+  const cash = Math.max(0, H.cash || 0), ids = [...rowsIn.keys()], amounts = ids.map(id => rowsIn.get(id));
+  const risky = amounts.reduce((a, b) => a + b, 0), total = cash + risky;
+  const title = $("#h-title"), sum = $("#h-summary"), pill = $("#h-profile");
+  if (total <= 0) {
+    title.textContent = "Legg inn det du eier"; pill.hidden = true; renderBuy(0, new Map(), 0);
+    sum.innerHTML = '<p class="empty">Skriv inn beløpet på sparekonto og fondene eller aksjene du eier, så ser du risikoen og hvordan den kan bli bedre.</p>';
+    $("#h-rc").innerHTML = ""; $("#h-crisis").innerHTML = ""; $("#h-crisis-lede").textContent = ""; $("#h-alt").innerHTML = ""; return;
+  }
+  renderBuy(cash, rowsIn, total);
+  const a = risky / total, cfg = cfgOf();
+  let st = null, w = [], muR = S.rf, volR = 0, rr = new Float64Array(D.N), rc = [];
+  if (ids.length) {
+    st = M.buildStats(D, ids, cfg); w = amounts.map(x => x / risky);
+    muR = M.dot(w, st.mu); volR = Math.sqrt(M.quad(w, st.C)); rr = M.mixReturns(D, ids, w);
+    rc = M.riskContrib(w, st.C);
+  }
+  const muP = (1 - a) * S.rf + a * muR, volP = a * volR, idx = M.planIndex(D, rr, a, D.cashW), dd = M.maxDD(idx, 0, D.N - 1).dd;
+  const prof = dd <= 0.055 ? 0 : dd <= 0.11 ? 1 : dd <= 0.21 ? 2 : dd <= 0.31 ? 3 : 4;
+  title.textContent = "Du har " + kr(total) + " fordelt slik";
+  pill.hidden = false; pill.textContent = "Tilsvarer " + PROFILER[prof].navn.toLowerCase();
+  const sumT = t => ids.reduce((s, id, i) => s + (D.A.get(id).t === t ? amounts[i] : 0), 0);
+  const fSum = sumT("fond"), bSum = sumT("rente"), sSum = risky - fSum - bSum;
+  const hist = new Float64Array(D.N); for (let t = 1; t < D.N; t++) hist[t] = idx[t] / idx[t - 1] - 1;
+  const sim10 = (S.adv ? S.sim : "boot") === "norm" ? M.simNormal(muP, volP, 120, total, 0) : M.simBoot(hist, 1, muP, 120, total, 0, 13);
+  sum.innerHTML = segBar([{ navn: "Sparekonto", c: "spare", v: cash / total, kr: cash }, { navn: "Rentefond", c: "rente", v: bSum / total, kr: bSum }, { navn: "Fond", c: "fond", v: fSum / total, kr: fSum }, { navn: "Enkeltaksjer", c: "aksje", v: sSum / total, kr: sSum }].filter(p => p.v > 0 || p.c !== "rente")) +
+    '<div class="stats3 stats4" style="margin-top:16px">' +
+    '<div class="stat"><div class="s-l">Nøktern forventning</div><div class="s-v">' + pct(muP, 1) + '</div><div class="s-s">avkastning per år</div></div>' +
+    '<div class="stat"><div class="s-l">Svingning</div><div class="s-v">' + pct(volP, 1) + '</div><div class="s-s">standardavvik per år</div></div>' +
+    '<div class="stat"><div class="s-l">Største fall siden 2008</div><div class="s-v">−' + pct(dd) + '</div><div class="s-s">' + kr(dd * total) + " med dagens beløp</div></div>" +
+    '<div class="stat"><div class="s-l">Om 10 år, middels</div><div class="s-v">' + kr(sim10.end.p50) + '</div><div class="s-s">uten mer sparing, før skatt</div></div></div>';
+  if (ids.length) {
+    const order = ids.map((id, i) => i).sort((x, y) => rc[y] - rc[x]);
+    const max = Math.max(...rc, ...w, 0.01);
+    let h = '<div class="legend" style="margin-top:0"><span><i class="k-dot" style="background:var(--ref);border-radius:3px"></i>Andel av pengene</span><span><i class="k-dot" style="background:var(--accent);border-radius:3px"></i>Andel av svingningene</span></div><div class="rc">';
+    for (const i of order) {
+      const as = D.A.get(ids[i]);
+      h += '<div class="rc-row"><div class="rc-name">' + esc(as.navn) + "<small>" + (as.t === "fond" ? "Indeksfond" : as.t === "rente" ? "Rentefond" : esc(as.sektor)) + '</small></div><div class="rc-bars">' +
+        '<div class="rc-bar"><div><div class="fill" style="width:' + (100 * w[i] / max).toFixed(1) + '%;background:var(--ref)"></div></div><span class="r">' + pct(w[i]) + "</span></div>" +
+        '<div class="rc-bar"><div><div class="fill" style="width:' + (100 * Math.max(0, rc[i]) / max).toFixed(1) + '%;background:var(--accent)"></div></div><span class="r">' + pct(Math.max(0, rc[i])) + "</span></div></div></div>";
+    }
+    h += "</div>";
+    const warn = [], top = order[0];
+    if (ids.length > 1 && rc[top] > 0.4) warn.push(esc(nm(ids[top])) + " står for " + pct(rc[top]) + " av svingningene, men bare " + pct(w[top]) + " av pengene.");
+    const sec = {}; ids.forEach((id, i) => { const as = D.A.get(id); if (as.t === "aksje") sec[as.sektor] = (sec[as.sektor] || 0) + w[i]; });
+    const bigSec = Object.entries(sec).sort((x, y) => y[1] - x[1])[0];
+    if (bigSec && bigSec[1] > 0.4 && bigSec[0] !== "Annet") warn.push(pct(bigSec[1]) + " av fond- og aksjepengene er i én bransje: " + esc(bigSec[0].toLowerCase()) + ".");
+    if (fSum === 0 && sSum > 0) warn.push("Du har ingen brede fond. Et indeksfond sprer pengene på hundrevis av selskaper.");
+    h += warn.map(note).join("");
+    h += '<p class="plain-note">Sparekontoen svinger ikke og bidrar ikke til svingningene.</p>';
+    $("#h-rc").innerHTML = h;
+  } else $("#h-rc").innerHTML = '<p class="empty">Alt står på sparekonto, så verdien svinger ikke.</p>';
+  const cr = M.crisisTable(D, idx), worst = cr.reduce((x, y) => (y.plan > x.plan ? y : x), cr[0]);
+  $("#h-crisis-lede").innerHTML = "Verst var " + esc(worst.navn.toLowerCase()) + ": da kunne " + kr(total) + " ha falt til rundt <b>" + kr(total * (1 - worst.plan)) + "</b>.";
+  $("#h-crisis").innerHTML = crisisHTML(cr, total, "Det du eier");
+  if (ids.length && D.A.has("GLOBAL")) {
+    const g = M.buildStats(D, ["GLOBAL"], cfg), volG = g.vol[0], muG = g.mu[0];
+    const a1 = clamp((muP - S.rf) / (muG - S.rf), 0, 1), vol1 = a1 * volG, mu1 = S.rf + a1 * (muG - S.rf);
+    const dd1 = M.maxDD(M.planIndex(D, D.A.get("GLOBAL").rx, a1, D.cashW), 0, D.N - 1).dd;
+    const a2 = clamp(volP / volG, 0, 1), mu2 = S.rf + a2 * (muG - S.rf), dd2 = M.maxDD(M.planIndex(D, D.A.get("GLOBAL").rx, a2, D.cashW), 0, D.N - 1).dd;
+    let h = '<div class="tbl-wrap"><table><thead><tr><th>Fordeling</th><th>Forventet per år</th><th>Svingning</th><th>Største fall siden 2008</th></tr></thead><tbody>' +
+      '<tr class="hl"><td>Det du eier</td><td>' + pct(muP, 1) + "</td><td>" + pct(volP, 1) + "</td><td>−" + pct(dd) + "</td></tr>" +
+      "<tr><td>" + pct(a1) + " globalt fond, resten sparekonto<br><small>Samme forventede avkastning</small></td><td>" + pct(mu1, 1) + "</td><td>" + pct(vol1, 1) + "</td><td>−" + pct(dd1) + "</td></tr>" +
+      "<tr><td>" + pct(a2) + " globalt fond, resten sparekonto<br><small>Samme svingning</small></td><td>" + pct(mu2, 1) + "</td><td>" + pct(a2 * volG, 1) + "</td><td>−" + pct(dd2) + "</td></tr></tbody></table></div>";
+    const better = volP - vol1 > 0.005 ? "Med et globalt indeksfond og sparekonto kunne du fått samme forventede avkastning med <b>" + pct(1 - vol1 / volP) + " mindre svingning</b>." : "Fordelingen din er omtrent like effektiv som et globalt indeksfond med sparekonto.";
+    h += '<p class="verdict">' + better + '</p><div class="row-btns" style="margin-top:12px"><button type="button" class="btn" id="hold-to-plan">Lag en plan med ' + esc(kr(total)) + "</button></div>";
+    $("#h-alt").innerHTML = h;
+    $("#hold-to-plan").addEventListener("click", () => { S.lump = Math.round(total); S.mode = "fast"; S.profile = prof + 1; S.riskMode = "fall"; save(); syncInputs(); location.hash = "#plan"; });
+  } else $("#h-alt").innerHTML = '<p class="empty">Legg inn fond eller aksjer for å sammenligne.</p>';
+}
+
+/* ---------- Lekepenger ---------- */
+const lkAxis = () => L.mode === "idag" ? "dag" : "uke";
+const lkGame = () => L.mode === "idag" ? L.idag : L.maskin;
+function lkNowIdx() { const g = lkGame(); if (!g) return -1; return L.mode === "idag" ? D.Nd - 1 : M.weekIndex(D, g.cur); }
+function lkDates() { return L.mode === "idag" ? D.dager : D.uker; }
+function lkPrice(id, t) { return L.mode === "idag" ? M.priceDay(D, id, t) : M.priceWeek(D, id, t); }
+function lkMsg(t) { const m = $("#lk-msg"); m.textContent = t; m.hidden = !t; }
+function lkStartOptions() {
+  const last = +D.uker[D.N - 1].slice(0, 4);
+  let h = '<optgroup label="Rett før en krise">';
+  for (const k of M.KRISER) { const t = Math.max(0, M.weekIndex(D, k.fra) - 2); h += '<option value="' + D.uker[t] + '"' + (L.startSel === D.uker[t] ? " selected" : "") + ">" + esc(k.navn) + " (" + esc(monthNo(D.uker[t])) + ")</option>"; }
+  h += '</optgroup><optgroup label="Starten av et år">';
+  for (let y = 2008; y < last; y++) { const t = M.weekIndex(D, y + "-01-01"); h += '<option value="' + D.uker[t] + '"' + (L.startSel === D.uker[t] ? " selected" : "") + ">Januar " + y + "</option>"; }
+  return h + "</optgroup>";
+}
+function lkAssetOptions(sel) {
+  let h = '<optgroup label="Indeksfond">' + assetsOf("fond").map(a => '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(a.navn) + "</option>").join("") + "</optgroup>";
+  h += '<optgroup label="Rentefond">' + assetsOf("rente").map(a => '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(a.navn) + "</option>").join("") + "</optgroup>";
+  const bySec = {}; for (const a of assetsOf("aksje")) (bySec[a.sektor] = bySec[a.sektor] || []).push(a);
+  for (const sec of Object.keys(bySec).sort((x, y) => x.localeCompare(y, "nb"))) h += '<optgroup label="' + esc(sec) + '">' + bySec[sec].sort((x, y) => x.navn.localeCompare(y.navn, "nb")).map(a => '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(a.navn) + " (" + a.id + ")</option>").join("") + "</optgroup>";
+  return h;
+}
+let lkSel = "GLOBAL";
+function renderLeke() {
+  const g = lkGame(), idag = L.mode === "idag";
+  $("#lk-setup").hidden = !!g; $("#lk-play").hidden = !g;
+  $("#lk-f-start").hidden = idag;
+  if (!g) {
+    $("#lk-start").innerHTML = lkStartOptions();
+    $("#lk-amount").value = NF0.format(L.amount);
+    $("#lk-title").textContent = idag ? "Start en lekeportefølje i dag" : "Velg når du vil starte";
+    $("#lk-pill").hidden = true;
+    $("#lk-head").innerHTML = '<p class="empty">' + (idag ? "Kjøp med kursene fra " + esc(dateNo(D.meta.oppdatert)) + ". Du ser hvordan det går når siden får nye kurser." + (remember ? "" : " Kryss av for «Husk tallene mine» nederst til venstre, ellers glemmes lekeporteføljen når du lukker fanen.") : "Velg et startpunkt til venstre. Prøv gjerne å starte rett før en krise og se om du holder ut.") + "</p>";
+    $("#lk-legend").innerHTML = ""; $("#lk-chart").innerHTML = ""; $("#lk-crisis").innerHTML = "";
+    $("#lk-hold").innerHTML = '<p class="empty">Ingen kjøp ennå.</p>';
+    return;
+  }
+  const axis = lkAxis(), tNow = lkNowIdx(), dates = lkDates();
+  const run = M.paperRun(D, g, axis, tNow), t0 = run.series[0].t;
+  $("#lk-now-lbl").textContent = idag ? "Kurser fra" : "Du er nå i uka som slutter";
+  $("#lk-now").textContent = dateNo(idag ? dates[tNow] : (tNow === D.N - 1 ? D.meta.oppdatert : dates[tNow]));
+  $("#lk-time").hidden = idag;
+  $("#lk-time").querySelectorAll("button").forEach(b => { b.disabled = tNow >= D.N - 1; });
+  $("#lk-asset").innerHTML = lkAssetOptions(lkSel);
+  const px = lkPrice(lkSel, tNow);
+  $("#lk-price").textContent = px > 0 ? nm(lkSel) + ": kurs " + nfd(2).format(px) + " kr (justert for utbytte). På konto: " + kr(run.cash) + "." : nm(lkSel) + " var ikke på børs ennå.";
+  $("#lk-log").innerHTML = g.trades.length ? g.trades.slice().reverse().map(tr => "<div>" + esc(dateNo(tr.dato)) + ": <b>" + (tr.kr >= 0 ? "Kjøpte" : "Solgte") + "</b> " + esc(D.A.has(tr.id) ? nm(tr.id) : tr.id) + " for " + kr(Math.abs(tr.kr)) + "</div>").join("") : "<div>Ingen handler ennå.</div>";
+  // Hode
+  const v = run.value, ch = v - g.cash0;
+  $("#lk-title").textContent = "Verdi " + kr(v);
+  const yrs = (tNow - t0) / (idag ? 252 : 52);
+  const obx = M.benchRun(D, ["NORGE"], [1], g.start, tNow, g.cash0, axis), obxV = obx[obx.length - 1].v;
+  $("#lk-pill").hidden = false; $("#lk-pill").textContent = (idag ? "Siden " : "Fra ") + monthNo(g.start).toLowerCase();
+  $("#lk-head").innerHTML = '<div class="big-row"><span class="hero-val ' + (ch >= 0 ? "gain-pos" : "gain-neg") + '">' + skr(ch) + '</span><span class="hero-sub">' + spct(ch / g.cash0) + " siden start" + (yrs >= 1 ? ", " + spct(Math.pow(v / g.cash0, 1 / yrs) - 1) + " per år" : "") + ". Oslo Børs: <b>" + spct(obxV / g.cash0 - 1) + "</b>.</span></div>";
+  // Diagram
+  const series = run.series, dts = series.map(p => dates[p.t]);
+  const lines = [{ navn: "Lekeporteføljen", color: "var(--accent)", v: series.map(p => p.v), strong: true }, { navn: "Oslo Børs", color: "var(--ref)", v: obx.map(p => p.v) }];
+  const P = lastPlan || (D ? getPlan() : null);
+  if (P && P.risky.length) {
+    let pv;
+    if (axis === "uke") pv = series.map(p => g.cash0 * P.idx[p.t] / P.idx[t0]);
+    else pv = M.benchRun(D, P.ids, P.w.map(x => x / Math.max(1e-9, 1 - P.cash)), g.start, tNow, g.cash0, "dag", null, P.cash).map(p => p.v);
+    lines.push({ navn: "Planen din", color: "var(--fond)", v: pv, dash: true });
+  }
+  $("#lk-legend").innerHTML = lines.map(l => '<span><i class="k-lineb" style="background:' + l.color + '"></i>' + esc(l.navn) + "</span>").join("");
+  const bands = axis === "uke" ? M.KRISER.map(k => ({ i0: M.weekIndex(D, k.fra) - t0, i1: M.weekIndex(D, k.til) - t0 })).filter(b => b.i1 > 0 && b.i0 < series.length).map(b => ({ i0: Math.max(0, b.i0), i1: Math.min(series.length - 1, b.i1) })) : [];
+  if (series.length > 1) { drawLines($("#lk-chart"), dts, lines, { label: "Verdien av lekeporteføljen", bands }); resizeObs.observe($("#lk-chart")); }
+  else $("#lk-chart").innerHTML = '<p class="hint">' + (idag ? "Kursene er fra " + esc(dateNo(D.meta.oppdatert)) + ". Diagrammet kommer når siden får nyere kurser." : "Spol fremover for å se utviklingen.") + "</p>";
+  const nowD = dates[tNow], kr_ = M.KRISER.find(k => nowD >= k.fra && nowD <= k.til);
+  const dd = M.maxDD(Float64Array.from(series.map(p => p.v)), 0, series.length - 1);
+  $("#lk-crisis").innerHTML = (kr_ && !idag ? note("Du er midt i " + esc(kr_.navn.toLowerCase()) + ". Mange solgte i panikk her. Holder du ut, kjøper du mer, eller selger du?") : "") +
+    (dd.dd > 0.05 ? '<p class="plain-note">Største fall så langt: <b>−' + pct(dd.dd) + "</b>. " + (series[series.length - 1].v >= series[dd.peakT].v ? "Verdien har hentet seg inn igjen." : "Verdien er ikke tilbake ennå.") + "</p>" : "");
+  // Beholdning
+  const hold = run.hold.filter(hh => hh.v > 0.5);
+  if (!hold.length) $("#lk-hold").innerHTML = '<p class="empty">Alt står på konto (' + kr(run.cash) + "). Kjøp noe til venstre.</p>";
+  else {
+    let h = "<div class=\"tbl-wrap\"><table><thead><tr><th>Plassering</th><th>Verdi</th><th>Gevinst</th><th>Andel</th></tr></thead><tbody>";
+    for (const hh of hold.sort((a, b) => b.v - a.v)) { const gn = hh.v - hh.inn; h += "<tr><td>" + esc(D.A.has(hh.id) ? nm(hh.id) : hh.id) + "</td><td>" + kr(hh.v) + '</td><td class="' + (gn >= 0 ? "gain-pos" : "gain-neg") + '">' + skr(gn) + "</td><td>" + pct(hh.v / v) + "</td></tr>"; }
+    h += "<tr><td>På konto</td><td>" + kr(run.cash) + "</td><td>–</td><td>" + pct(run.cash / v) + "</td></tr></tbody></table></div>";
+    h += '<p class="hint">Gevinst er verdien nå minus det du har kjøpt for, etter salg. Utbytte er regnet med som om det ble kjøpt mer. Pengene på konto får sparerenten.</p>';
+    $("#lk-hold").innerHTML = h;
+  }
+}
+function lkTrade(sign) {
+  const g = lkGame(); if (!g) return;
+  const t = lkNowIdx(), id = $("#lk-asset").value, px = lkPrice(id, t);
+  let amount = parseKr($("#lk-kr").value);
+  if (!(px > 0)) { lkMsg(nm(id) + " var ikke på børs ennå."); return; }
+  const run = M.paperRun(D, g, lkAxis(), t);
+  if (sign > 0) { if (amount > run.cash) { amount = Math.floor(run.cash); lkMsg(amount > 0 ? "Du hadde bare " + kr(run.cash) + " på konto, så du kjøpte for det." : "Du har ingen penger på konto."); } else lkMsg(""); }
+  else { const h = run.hold.find(x => x.id === id), have = h ? h.v : 0; if (amount > have) { amount = Math.floor(have); lkMsg(amount > 0 ? "Du eide bare for " + kr(have) + ", så du solgte alt." : "Du eier ikke " + nm(id) + "."); } else lkMsg(""); }
+  if (amount <= 0) return;
+  g.trades.push({ dato: lkDates()[t], id, kr: sign * amount });
+  save(); renderLeke();
+}
+function lkBuyPlan() {
+  const g = lkGame(), P = lastPlan || getPlan(); if (!g || !P) return;
+  const t = lkNowIdx(), run = M.paperRun(D, g, lkAxis(), t), cash = Math.floor(run.cash);
+  if (cash <= 0) { lkMsg("Du har ingen penger på konto."); return; }
+  const skipped = [];
+  P.ids.forEach((id, i) => { const amt = Math.floor(cash * P.w[i]); if (amt < 1) return; if (!(lkPrice(id, t) > 0)) { skipped.push(nm(id)); return; } g.trades.push({ dato: lkDates()[t], id, kr: amt }); });
+  lkMsg("Kjøpte planen din for " + kr(cash * (1 - P.cash)) + ". " + pct(P.cash) + " står igjen på konto som sparekonto." + (skipped.length ? " Hoppet over " + skipped.join(", ") + ", som ikke var på børs ennå." : ""));
+  save(); renderLeke();
+}
+
+/* ---------- Kostnader: hva fondskostnaden tar av pengene ---------- */
+function fvMonthly(mu, months, lump, monthly) {
+  const r = Math.pow(1 + mu, 1 / 12) - 1, g = Math.pow(1 + r, months);
+  return lump * g + (Math.abs(r) < 1e-12 ? monthly * months : monthly * (g - 1) / r);
+}
+function renderCost(P, monthly, months) {
+  const el = $("#r-cost"); if (!el) return;
+  // Kostnaden treffer bare fond og rentefond. Enkeltaksjer har ingen årlig fondskostnad.
+  const f = P.ids.reduce((s, id, i) => s + (["fond", "rente"].includes(D.A.get(id).t) ? P.w[i] : 0), 0);
+  if (f < 0.005) { el.innerHTML = '<p class="empty">Planen din har ingen fond, så fondskostnader betyr ingenting her. Kurtasje for aksjehandel kommer i tillegg.</p>'; return; }
+  const mu0 = P.mu + f * S.fee, base = fvMonthly(mu0, months, S.lump, monthly), inn = S.lump + monthly * months;
+  const rows = [
+    { navn: "Indeksfond, som i planen", sub: "Det siden regner med", fee: S.fee },
+    { navn: "Indeksfond med gebyr", sub: "For eksempel et plattform- eller rådgivergebyr på toppen", fee: S.c2 },
+    { navn: "Aktivt forvaltet fond", sub: "Typisk norsk aksjefond med forvalter", fee: S.c3 }
+  ].map(r => { const v = fvMonthly(mu0 - f * r.fee, months, S.lump, monthly); return Object.assign(r, { v, cost: base - v }); });
+  const max = Math.max(...rows.map(r => r.cost), 1);
+  const yrs = Math.round(months / 12);
+  let h = '<p class="hero-sub">Om ' + yrs + " år, med middels avkastning og " + kr(inn) + " satt inn. Kostnaden gjelder fondene og rentefondet, som er <b>" + pct(f) + "</b> av pengene i planen.</p>";
+  h += '<div class="cost-rows">' + rows.map(r => '<div class="cost-row"><span><b style="font-weight:600">' + esc(r.navn) + "</b> · " + pctTrim(r.fee) + ' per år<br><small>' + esc(r.sub) + '</small></span><span style="text-align:right"><b>−' + kr(r.cost) + "</b><br><small>sitter igjen med " + kr(r.v) + '</small></span><div class="bar"><i style="width:' + (100 * r.cost / max).toFixed(1) + '%"></i></div></div>').join("") + "</div>";
+  const d = rows[2].cost - rows[0].cost;
+  h += '<p class="verdict" style="margin-top:14px">Forskjellen mellom billigste og dyreste er <b>' + kr(d) + "</b> på " + yrs + " år. Kostnaden trekkes hvert år, også når fondet går dårlig, og den vokser med renters rente.</p>";
+  h += '<p class="hint">Før skatt. Kurtasje når du kjøper og selger kommer i tillegg. Sjekk den faktiske kostnaden for fondet og plattformen du bruker; tallene over kan endres.</p>';
+  el.innerHTML = h;
+}
+
+/* ---------- Hva bør jeg kjøpe denne måneden? Bare kjøp, ingen salg ---------- */
+function renderBuy(cash, rowsIn, total) {
+  const el = $("#h-buy"); if (!el) return;
+  const P = getPlan();
+  const c = H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly);
+  if (document.activeElement !== $("#hold-mnd")) $("#hold-mnd").value = NF0.format(c);
+  if (!P) { el.innerHTML = '<p class="empty">Lag en plan først under «Lag en plan». Da regner siden ut hva du bør kjøpe for å komme nærmere den.</p>'; return; }
+  if (c <= 0) { el.innerHTML = '<p class="empty">Skriv inn hvor mye du setter inn.</p>'; return; }
+  const tgt = new Map([["_KONTO", P.cash]]);
+  P.ids.forEach((id, i) => { if (P.w[i] > 0.0005) tgt.set(id, (tgt.get(id) || 0) + P.w[i]); });
+  const have = new Map([["_KONTO", cash]]); for (const [id, v] of rowsIn) have.set(id, v);
+  const T = total + c, keys = [...new Set([...tgt.keys(), ...have.keys()])];
+  const def = keys.map(k => Math.max(0, (tgt.get(k) || 0) * T - (have.get(k) || 0)));
+  const sd = def.reduce((a, b) => a + b, 0);
+  const buy = sd <= c ? keys.map((k, i) => def[i] + (c - sd) * (tgt.get(k) || 0)) : def.map(d => c * d / sd);
+  // Aksjer kjøpes i hele aksjer: beløp under én aksje flyttes til fond (eller sparekonto) i stedet
+  const pxOf = k => { const a = k === "_KONTO" ? null : D.A.get(k); return a && a.t === "aksje" && a.d && D.Nd ? a.d[D.Nd - 1] : 0; };
+  let pool = 0, moved = [];
+  keys.forEach((k, i) => { const px = pxOf(k); if (px > 0 && buy[i] >= 1 && buy[i] < px) { pool += buy[i]; moved.push(k); buy[i] = 0; } });
+  if (pool > 0) {
+    let to = keys.map((k, i) => (k !== "_KONTO" && ["fond", "rente"].includes(D.A.get(k).t) ? (tgt.get(k) || 0) : 0));
+    if (!to.some(x => x > 0)) to = keys.map(k => (k === "_KONTO" ? 1 : 0));
+    const st = to.reduce((a, b) => a + b, 0); keys.forEach((k, i) => { buy[i] += pool * to[i] / st; });
+  }
+  const off = (val, tot) => tot > 0 ? keys.reduce((s, k, i) => s + Math.abs(val(k, i) / tot - (tgt.get(k) || 0)), 0) / 2 : 1;
+  const before = off(k => have.get(k) || 0, total), after = off((k, i) => (have.get(k) || 0) + buy[i], T);
+  const name = k => k === "_KONTO" ? "Sparekonto" : nm(k);
+  const order = keys.map((k, i) => i).filter(i => buy[i] >= 1).sort((x, y) => buy[y] - buy[x]);
+  let h = '<p class="hero-sub">Målet er planen din fra «Lag en plan». Du kjøper bare det som ligger under planen, og selger ingenting, så du betaler ingen skatt på gevinst nå.</p><div class="buy-list">';
+  for (const i of order) {
+    const k = keys[i], amt = Math.round(buy[i] / 10) * 10, a = k === "_KONTO" ? null : D.A.get(k);
+    let sub = "";
+    if (a && a.t === "aksje" && a.d && D.Nd) { const px = a.d[D.Nd - 1]; if (px > 0) { const n = Math.floor(buy[i] / px); sub = "Ca. " + n + " aksje" + (n > 1 ? "r" : "") + " à " + kr(px) + " (siste kurs " + dateNo(D.dager[D.Nd - 1]) + ")"; } }
+    else if (k === "_KONTO") sub = "Den trygge delen av planen";
+    else if (a) sub = (a.t === "rente" ? "Rentefond" : "Indeksfond") + ". Fond kan kjøpes for små beløp.";
+    h += '<div class="buy-row"><span>' + (k === "_KONTO" ? "Sett på " : "Kjøp ") + esc(name(k).toLowerCase() === "sparekonto" ? "sparekonto" : name(k)) + "</span><b>" + kr(amt) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>";
+  }
+  h += "</div>";
+  if (moved.length) h += '<p class="plain-note">' + moved.map(k => esc(nm(k))).join(", ") + (moved.length > 1 ? " fikk" : " fikk") + " for lite til én hel aksje denne måneden, så de " + kr(pool) + " er lagt i " + (keys.some(k => k !== "_KONTO" && ["fond", "rente"].includes(D.A.get(k).t) && (tgt.get(k) || 0) > 0) ? "fondene" : "sparekontoen") + " i stedet. Med større beløp eller senere måneder blir det aksjer igjen.</p>";
+  const extra = [...have.keys()].filter(k => k !== "_KONTO" && !tgt.has(k) && have.get(k) > 0);
+  if (extra.length) h += '<p class="plain-note">Ikke med i planen: ' + extra.map(k => esc(nm(k))).join(", ") + ". Siden foreslår ikke å kjøpe mer av dette, men du trenger ikke selge.</p>";
+  h += '<p class="plain-note">Avstand fra planen: <b>' + pct(before) + "</b> av pengene står et annet sted enn planen sier. Etter disse kjøpene: <b>" + pct(after) + "</b>." + (after > 0.1 ? " Det tar noen måneder å komme helt dit med bare nye innskudd." : "") + "</p>";
+  h += '<div class="row-btns"><a class="link-btn" href="#plan">Se eller endre planen</a></div>';
+  el.innerHTML = h;
+}
+
+/* ---------- Del planen: kode med valgene, ingenting sendes ---------- */
+const SHARE_KEYS = ["funds", "stocks", "stockShare", "profile", "safe", "method", "riskMode", "targetVol", "targetMu", "cap", "shrink", "sim", "views", "years", "mode", "goalConf", "adv", "tax", "real"];
+const SHARE_AMT = ["lump", "monthly", "goal"];
+function planCode(withAmt) {
+  const o = {}; for (const k of SHARE_KEYS.concat(withAmt ? SHARE_AMT : [])) o[k] = S[k];
+  return "PLAN1-" + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function readCode(txt) {
+  const m = String(txt || "").trim().match(/PLAN1-([A-Za-z0-9_-]+)/); if (!m) return null;
+  try { let b = m[1].replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; const o = JSON.parse(decodeURIComponent(escape(atob(b)))); return o && typeof o === "object" && !Array.isArray(o) ? o : null; } catch (e) { return null; }
+}
+function shareMsg(t) { const m = $("#share-msg"); m.textContent = t; m.hidden = !t; }
+
+/* ---------- Min portefølje: lekepenger fra i dag, lagret i kontoen eller på enheten ---------- */
+const MP_MAX = 300;
+let MP = null, mpWhere = "venter", mpCanKonto = false, mpDb = null, mpUid = null, mpSel = "GLOBAL", mpBusy = false, mpAskDel = false;
+const ICON_CLOUD = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 15.5h8.2a3.3 3.3 0 0 0 .4-6.6A4.6 4.6 0 0 0 5.8 8a3.8 3.8 0 0 0 .2 7.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const ICON_DEVICE = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="2.5" width="9" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 14.8h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r("__timeout"), ms))]);
+const mpDoc = () => mpDb.doc("data/users/" + mpUid + "/portefolje");
+function mpMsg(t) { const m = $("#mp-msg"); if (!m) return; m.textContent = t; m.hidden = !t; }
+function mpClean(o) {
+  if (!o || typeof o.start !== "string" || !(+o.cash0 > 0) || !D || !D.Nd) return null;
+  const start = o.start < D.dager[0] ? D.dager[0] : o.start;
+  const trades = (Array.isArray(o.trades) ? o.trades : []).filter(t => t && typeof t.dato === "string" && isFinite(+t.kr) && (t.id === "_INN" || D.A.has(t.id)))
+    .map(t => ({ dato: t.dato < start ? start : t.dato, id: t.id, kr: +t.kr, n: +t.n || 0 })).sort((a, b) => a.n - b.n);
+  return { start, cash0: +o.cash0, trades };
+}
+function mpLocal() { const raw = store.get(KEY_MIN); if (!raw) return null; try { return mpClean(JSON.parse(raw)); } catch (e) { return null; } }
+async function mpConnect() {
+  mpWhere = "venter"; mpCanKonto = false; if (currentView() === "min") renderMin();
+  let db = null, user = null;
+  try {
+    const c = window.claude;
+    if (c && typeof c.use === "function") {
+      const r = await withTimeout(Promise.all([c.use("db"), c.use("user")]), 12000);
+      if (r !== "__timeout") [db, user] = r;
+    }
+  } catch (e) { db = null; }
+  if (db && user) {
+    try { mpUid = await user.id(); } catch (e) { mpUid = null; }
+    let can = null; try { can = await user.can("data.write"); } catch (e) { can = null; }
+    mpCanKonto = !!mpUid && can !== false;
+  }
+  const local = mpLocal();
+  if (mpCanKonto) {
+    mpDb = db;
+    try {
+      const snap = await withTimeout(mpDoc().get(), 10000);
+      if (snap === "__timeout") throw new Error("timeout");
+      if (snap.exists) {
+        const meta = snap.data() || {};
+        const hs = await withTimeout(mpDoc().collection("handler").get(), 10000);
+        if (hs === "__timeout") throw new Error("timeout");
+        MP = mpClean({ start: meta.start, cash0: meta.cash0, trades: hs.docs.map(d => d.data()).filter(Boolean) }); mpWhere = "konto";
+      } else if (snap.metadata && snap.metadata.fromCache) throw new Error("cache");
+      else if (local) { MP = local; mpWhere = "lokal"; }
+      else { MP = null; mpWhere = "konto"; }
+    } catch (e) { mpWhere = "feil"; MP = local; if (local) mpWhere = "lokal"; }
+  } else { MP = local; mpWhere = "lokal"; }
+  if (currentView() === "min") renderMin();
+}
+function mpWriteFail(e) {
+  const code = e && e.code;
+  mpMsg(code === "invalid_argument" ? "Kontoen din kan ikke lagre på denne siden. Det krever at siden er delt med deg som «Contributor» eller mer. Bruk «Lagre bare på denne enheten» i stedet."
+    : code === "quota_exceeded" ? "Lagringsplassen for siden er full. Slett porteføljen og start på nytt." : "Fikk ikke lagret. Sjekk nettet og prøv igjen.");
+  if (code === "invalid_argument") mpCanKonto = false;
+  return false;
+}
+const mpKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+async function mpSaveTrade(t) {
+  if (mpWhere === "konto") { try { await mpDoc().collection("handler").doc(t.k).set({ dato: t.dato, id: t.id, kr: t.kr, n: t.n }); return true; } catch (e) { return mpWriteFail(e); } }
+  return store.set(KEY_MIN, JSON.stringify(MP)) || (mpMsg("Nettleseren tillater ikke lagring her, så porteføljen blir borte når du lukker fanen."), true);
+}
+async function mpStart(localOnly) {
+  if (mpBusy || !D || !D.Nd) return;
+  const amount = Math.max(1000, parseKr($("#mp-amount").value));
+  const p = { start: D.dager[D.Nd - 1], cash0: amount, trades: [] };
+  mpBusy = true; mpMsg("");
+  if (!localOnly && mpCanKonto && mpDb && mpWhere !== "feil") {
+    try { await mpDoc().set({ start: p.start, cash0: p.cash0, laget: new Date().toISOString().slice(0, 10) }); MP = p; mpWhere = "konto"; }
+    catch (e) { mpWriteFail(e); mpBusy = false; renderMin(); return; }
+  } else {
+    MP = p; mpWhere = "lokal";
+    if (!store.set(KEY_MIN, JSON.stringify(MP))) mpMsg("Nettleseren tillater ikke lagring her, så porteføljen blir borte når du lukker fanen.");
+  }
+  mpBusy = false; renderMin(); $("#mp-asset").focus();
+}
+async function mpAdd(list) {
+  if (mpBusy) return false;
+  if (MP.trades.length + list.length > MP_MAX) { mpMsg("Porteføljen har nådd taket på " + MP_MAX + " handler og innskudd. Slett den nederst og start en ny for å fortsette."); return false; }
+  mpBusy = true;
+  for (const t of list) { t.k = mpKey(); t.n = Date.now() + list.indexOf(t); MP.trades.push(t); }
+  let ok = true;
+  if (mpWhere === "konto") { for (const t of list) { if (!(await mpSaveTrade(t))) { ok = false; break; } } }
+  else ok = await mpSaveTrade(list[0]);
+  if (!ok && mpWhere === "konto") { const keys = new Set(list.map(t => t.k)); MP.trades = MP.trades.filter(t => !keys.has(t.k)); }
+  mpBusy = false; renderMin(); return ok;
+}
+function mpRun() { return M.paperRun(D, MP, "dag", D.Nd - 1); }
+async function mpTrade(sign) {
+  if (!MP) return;
+  const t = D.Nd - 1, id = $("#mp-asset").value, px = M.priceDay(D, id, t);
+  let amount = parseKr($("#mp-kr").value);
+  if (!(px > 0)) { mpMsg("Fant ingen kurs for " + nm(id) + "."); return; }
+  const run = mpRun();
+  if (sign > 0) { if (amount > run.cash) { amount = Math.floor(run.cash); mpMsg(amount > 0 ? "Du hadde bare " + kr(run.cash) + " på konto, så du kjøpte for det." : "Du har ingen penger på konto. Sett inn flere lekepenger eller selg noe."); } else mpMsg(""); }
+  else { const h = run.hold.find(x => x.id === id), have = h ? h.v : 0; if (amount > have) { amount = Math.floor(have); mpMsg(amount > 0 ? "Du eide bare for " + kr(have) + ", så du solgte alt." : "Du eier ikke " + nm(id) + "."); } else mpMsg(""); }
+  if (amount <= 0) return;
+  await mpAdd([{ dato: D.dager[t], id, kr: sign * amount }]);
+}
+async function mpBuyPlan() {
+  const P = lastPlan || getPlan(); if (!MP || !P) return;
+  const t = D.Nd - 1, cash = Math.floor(mpRun().cash);
+  if (cash <= 0) { mpMsg("Du har ingen penger på konto."); return; }
+  const list = []; P.ids.forEach((id, i) => { const amt = Math.floor(cash * P.w[i]); if (amt >= 1 && M.priceDay(D, id, t) > 0) list.push({ dato: D.dager[t], id, kr: amt }); });
+  if (!list.length) { mpMsg("Planen din har ingenting å kjøpe. Alt står på sparekonto."); return; }
+  if (await mpAdd(list)) mpMsg("Kjøpte planen din for " + kr(list.reduce((s, x) => s + x.kr, 0)) + ". " + pct(P.cash) + " står igjen på konto som sparekonto.");
+}
+async function mpDeposit() {
+  if (!MP) return;
+  const amount = parseKr($("#mp-dep").value);
+  if (!(amount > 0)) { mpMsg("Skriv inn et beløp."); return; }
+  if (await mpAdd([{ dato: D.dager[D.Nd - 1], id: "_INN", kr: amount }])) mpMsg("Satte inn " + kr(amount) + " lekepenger på konto.");
+}
+async function mpDeleteAsk() {
+  const b = $("#mp-del");
+  if (!mpAskDel) { mpAskDel = true; b.textContent = "Trykk igjen for å slette for godt"; setTimeout(() => { mpAskDel = false; if (b) b.textContent = "Slett porteføljen"; }, 5000); return; }
+  mpAskDel = false; b.textContent = "Slett porteføljen";
+  if (mpWhere === "konto") {
+    mpBusy = true;
+    try {
+      const hs = await mpDoc().collection("handler").get();
+      for (const d of hs.docs) await mpDoc().collection("handler").doc(d.id).delete();
+      await mpDoc().delete();
+    } catch (e) { mpBusy = false; mpMsg("Fikk ikke slettet alt. Prøv igjen."); return; }
+    mpBusy = false;
+  } else store.del(KEY_MIN);
+  MP = null; if (mpWhere === "lokal" && mpCanKonto) mpWhere = "konto";
+  mpMsg("Porteføljen er slettet."); renderMin();
+}
+function renderMin() {
+  const where = $("#mp-where");
+  const nb = D && D.Nd ? dateNo(D.dager[D.Nd - 1]) : "";
+  if (mpWhere === "venter") where.innerHTML = ICON_CLOUD + "<span>Ser etter porteføljen din …</span>";
+  else if (mpWhere === "konto") where.innerHTML = ICON_CLOUD + "<span><b>Lagres i Claude-kontoen din.</b> Du finner den igjen på mobil og PC når du er logget inn. Bare du kan se den.</span>";
+  else if (mpWhere === "feil") where.innerHTML = ICON_DEVICE + "<span>Fikk ikke kontakt med kontoen din akkurat nå.</span>";
+  else where.innerHTML = ICON_DEVICE + "<span><b>Lagres bare på denne enheten.</b> " + (mpCanKonto ? "Du har valgt det selv." : document.documentElement.classList.contains("pa-nett") ? "Den ligger i denne nettleseren til du sletter den. Ingen konto, og ingen andre kan se den." : "For å lagre i kontoen må du være logget inn på claude.ai, og siden må være delt med deg som «Contributor» eller mer. Ellers ligger porteføljen i denne nettleseren til du sletter den.") + "</span>";
+  const has = !!MP;
+  $("#mp-setup").hidden = has; $("#mp-play").hidden = !has;
+  $("#mp-local").hidden = !(mpCanKonto && mpWhere === "konto");
+  $("#mp-retry").hidden = mpWhere !== "feil";
+  $("#mp-go").textContent = mpWhere === "konto" ? "Start og lagre i kontoen min" : "Start og lagre på denne enheten";
+  $("#mp-go").disabled = mpWhere === "venter" || !D;
+  if (!D) return;
+  if (!has) {
+    $("#mp-title").textContent = mpWhere === "venter" ? "Kobler til …" : "Start en portefølje i dag";
+    $("#mp-pill").hidden = true;
+    $("#mp-head").innerHTML = '<p class="empty">Du starter med kursene fra ' + esc(nb) + ". Etter hvert som siden får nye kurser, ser du hvordan valgene dine hadde gått med ekte penger, sammenlignet med Oslo Børs og planen din.</p>";
+    $("#mp-legend").innerHTML = ""; $("#mp-chart").innerHTML = ""; $("#mp-hold").innerHTML = '<p class="empty">Ingen kjøp ennå.</p>';
+    return;
+  }
+  const tNow = D.Nd - 1, run = mpRun(), v = run.value, ch = v - run.inn;
+  $("#mp-now").textContent = nb;
+  $("#mp-asset").innerHTML = lkAssetOptions(mpSel);
+  const px = M.priceDay(D, mpSel, tNow);
+  $("#mp-price").textContent = px > 0 ? nm(mpSel) + ": kurs " + nfd(2).format(px) + " kr (justert for utbytte). På konto: " + kr(run.cash) + "." : "Fant ingen kurs for " + nm(mpSel) + ".";
+  $("#mp-log").innerHTML = MP.trades.length ? MP.trades.slice().reverse().map(tr => "<div>" + esc(dateNo(tr.dato)) + ": " + (tr.id === "_INN" ? "<b>Satte inn</b> " + kr(tr.kr) : "<b>" + (tr.kr >= 0 ? "Kjøpte" : "Solgte") + "</b> " + esc(D.A.has(tr.id) ? nm(tr.id) : tr.id) + " for " + kr(Math.abs(tr.kr))) + "</div>").join("") : "<div>Ingen handler ennå.</div>";
+  $("#mp-title").textContent = "Verdi " + kr(v);
+  $("#mp-pill").hidden = false; $("#mp-pill").textContent = "Siden " + dateNo(MP.start);
+  const flows = MP.trades.filter(t => t.id === "_INN").map(t => ({ dato: t.dato, kr: t.kr }));
+  const obx = M.benchRun(D, ["NORGE"], [1], MP.start, tNow, MP.cash0, "dag", flows, 0), obxV = obx[obx.length - 1].v;
+  $("#mp-head").innerHTML = '<div class="big-row"><span class="hero-val ' + (ch >= 0 ? "gain-pos" : "gain-neg") + '">' + skr(ch) + '</span><span class="hero-sub">' + spct(ch / run.inn) + " av " + kr(run.inn) + " satt inn. Samme penger i Oslo Børs: <b>" + skr(obxV - run.inn) + "</b>.</span></div>";
+  const series = run.series, dts = series.map(p => D.dager[p.t]);
+  const lines = [{ navn: "Min portefølje", color: "var(--accent)", v: series.map(p => p.v), strong: true }, { navn: "Oslo Børs", color: "var(--ref)", v: obx.map(p => p.v) }];
+  const P = lastPlan || getPlan();
+  if (P && P.risky.length) lines.push({ navn: "Planen din", color: "var(--fond)", v: M.benchRun(D, P.ids, P.w.map(x => x / Math.max(1e-9, 1 - P.cash)), MP.start, tNow, MP.cash0, "dag", flows, P.cash).map(p => p.v), dash: true });
+  $("#mp-legend").innerHTML = series.length > 1 ? lines.map(l => '<span><i class="k-lineb" style="background:' + l.color + '"></i>' + esc(l.navn) + "</span>").join("") : "";
+  if (series.length > 1) { drawLines($("#mp-chart"), dts, lines, { label: "Verdien av porteføljen din", bands: [] }); resizeObs.observe($("#mp-chart")); }
+  else $("#mp-chart").innerHTML = '<p class="hint">Kursene er fra ' + esc(nb) + ". Diagrammet kommer når siden får nyere kurser. Kom tilbake om noen dager.</p>";
+  const hold = run.hold.filter(hh => hh.v > 0.5);
+  if (!hold.length) $("#mp-hold").innerHTML = '<p class="empty">Alt står på konto (' + kr(run.cash) + "). Kjøp noe til venstre.</p>";
+  else {
+    let h = "<div class=\"tbl-wrap\"><table><thead><tr><th>Plassering</th><th>Verdi</th><th>Gevinst</th><th>Andel</th></tr></thead><tbody>";
+    for (const hh of hold.sort((a, b) => b.v - a.v)) { const gn = hh.v - hh.inn; h += "<tr><td>" + esc(D.A.has(hh.id) ? nm(hh.id) : hh.id) + "</td><td>" + kr(hh.v) + '</td><td class="' + (gn >= 0 ? "gain-pos" : "gain-neg") + '">' + skr(gn) + "</td><td>" + pct(hh.v / v) + "</td></tr>"; }
+    h += "<tr><td>På konto</td><td>" + kr(run.cash) + "</td><td>–</td><td>" + pct(run.cash / v) + "</td></tr></tbody></table></div>";
+    h += '<p class="hint">Gevinst er verdien nå minus det du har kjøpt for, etter salg. Utbytte er regnet med som om det ble kjøpt mer. Pengene på konto får sparerenten. Ingen skatt eller kurtasje er trukket.</p>';
+    $("#mp-hold").innerHTML = h;
+  }
+}
+
+/* ---------- Slik funker det ---------- */
+const FLOW = [["m-data", "Kursene", "Ukekurser siden 2008"], ["m-risk", "Svingning", "Standardavvik, samvariasjon, krymping"], ["m-mu", "Forventning", "CAPM og egne meninger"], ["m-w", "Vektene", "Lik risiko eller Markowitz"], ["m-safe", "Trygg del", "Fallgrense eller ønsket risiko"], ["m-sim", "Fremtiden", "2 000 forløp av ekte uker"], ["m-tax", "Skatt", "ASK og prisstigning"], ["m-wf", "Testen", "Metodene mot historien"]];
+function renderMethod() {
+  document.querySelectorAll(".m-rf").forEach(e => { e.textContent = pctTrim(S.rf); });
+  document.querySelectorAll(".m-mrp").forEach(e => { e.textContent = pctTrim(S.mrp); });
+  document.querySelectorAll(".m-fee").forEach(e => { e.textContent = pctTrim(S.fee); });
+  document.querySelectorAll(".m-hist").forEach(e => { e.textContent = S.histYears + " årene"; });
+  document.querySelectorAll(".m-date").forEach(e => { e.textContent = dateNo(D.meta.oppdatert); });
+  document.querySelectorAll(".m-kpra").forEach(e => { e.textContent = pctTrim(D.rateNow); });
+  document.querySelectorAll(".m-skj").forEach(e => { e.textContent = pctTrim(S.skj); });
+  document.querySelectorAll(".m-infl").forEach(e => { e.textContent = pctTrim(S.infl); });
+  $("#m-r3").textContent = D.rente3 != null ? pctTrim(D.rente3) : "–";
+  $("#m-count").textContent = assetsOf("fond").length + " indeksfond, 1 rentefond og " + assetsOf("aksje").length + " aksjer";
+  $("#flow").innerHTML = FLOW.map((f, i) => '<a href="#metode" data-scroll="' + f[0] + '"><span class="n">' + (i + 1) + "</span><b>" + f[1] + "</b><small>" + f[2] + "</small></a>").join("");
+  const N = D.N, t0 = N - 1 - 260; let best = null;
+  for (const a of assetsOf("aksje")) if (a.first <= t0) { const c = Math.pow(a.p[N - 1] / a.p[t0], 1 / 5) - 1; if (!best || c > best.c) best = { a, c }; }
+  if (best) $("#m-why").textContent = "Hvorfor ikke bare bruke historikken? " + best.a.navn + " har steget " + pct(best.c) + " i året de siste fem årene. Å regne med det videre ville gitt urealistiske tall. Svingninger og samvariasjon er mye mer stabile enn avkastning, så det er dem vi henter fra historikken.";
+  const P = getPlan(); if (!P) return;
+  const st = P.st, cfg = cfgOf();
+  $("#live-shrink").innerHTML = "I planen din: " + (cfg.shrink ? "δ = <b>" + nfd(2).format(st.delta) + "</b>, altså " + pct(st.delta) + " av veien mot snittkorrelasjonen <b>" + nfd(2).format(st.rbar || 0) + "</b>." : "krympingen er slått av.") + " Svingningen er målt over " + NF0.format(st.W) + " uker.";
+  const iS = P.ids.findIndex(id => D.A.get(id).t === "aksje"), iX = iS >= 0 ? iS : 0, ax = D.A.get(P.ids[iX]);
+  $("#live-capm").innerHTML = ax.t === "aksje"
+    ? esc(ax.navn) + ": målt beta <b>" + nfd(2).format(st.beta[iX]) + "</b>, justert ⅔ × " + nfd(2).format(st.beta[iX]) + " + ⅓ = <b>" + nfd(2).format(st.bAdj[iX]) + "</b>. Forventet avkastning: " + pctTrim(S.rf) + " + " + nfd(2).format(st.bAdj[iX]) + " × " + pctTrim(S.mrp) + " = <b>" + pct(st.muCapm[iX], 1) + "</b>."
+    : esc(ax.navn) + ": forventet " + pct(st.muCapm[iX], 1) + ".";
+  $("#live-bl").innerHTML = st.viewsUsed.length ? st.viewsUsed.map(v => "Du tror " + esc(nm(v.id)) + " gir <b>" + pct(v.q, 1) + "</b> (sikkerhet " + pct(v.c) + "). CAPM sa " + pct(v.fra, 1) + ", blandingen gir <b>" + pct(v.til, 1) + "</b>.").join(" ") + " Meninger flytter også plasseringer som beveger seg likt." : "Du har ingen meninger lagt inn. Bytt til avansert visning og legg til en under «Modellen» for å se hvordan den virker.";
+  const top = P.ids.map((id, i) => ({ id, w: P.w[i], rc: Math.max(0, P.rc[i]), v: st.vol[i] })).sort((a, b) => b.w - a.w).slice(0, 3);
+  $("#live-w").innerHTML = "I planen din (" + (cfg.method === "mv" ? "Markowitz" : cfg.method === "ew" ? "lik vekt" : "lik risiko") + "): " + top.map(t => esc(nm(t.id)) + " har <b>" + pct(t.w, 1) + "</b> av pengene og <b>" + pct(t.rc, 1) + "</b> av svingningene (svinger " + pct(t.v) + " alene)").join("; ") + ".";
+  $("#live-safe").innerHTML = P.risky.length ? "I planen din står <b>" + pct(1 - P.cash - (P.b > 0 ? (1 - P.a) * P.b : 0)) + "</b> i fond og aksjer" + (P.b > 0 ? ", <b>" + pct((1 - P.a) * P.b) + "</b> i rentefond" : "") + " og <b>" + pct(P.cash) + "</b> på sparekonto. Største fall siden 2008: " + pct(P.dd) + ". Forventet " + pct(P.mu, 1) + " per år med " + pct(P.vol, 1) + " svingning." : "Alt står trygt.";
+  if (lastSim) $("#live-sim").innerHTML = "I planen din: middels <b>" + kr(lastSim.end.p50) + "</b> om " + S.years + " år før skatt. Største fall underveis var mer enn " + pct(lastSim.dd50) + " i halvparten av forløpene og mer enn " + pct(lastSim.dd90) + " i 1 av 10.";
+}
+
+/* ---------- Inndata ---------- */
+function syncInputs() {
+  if ($("#in-c2")) { $("#in-c2").value = +(S.c2 * 100).toFixed(2); $("#in-c3").value = +(S.c3 * 100).toFixed(2); }
+  $("#in-lump").value = NF0.format(S.lump); $("#in-monthly").value = NF0.format(S.monthly); $("#in-goal").value = NF0.format(S.goal);
+  $("#in-years").value = S.years; $("#in-share").value = Math.round(S.stockShare * 100);
+  $("#in-rf").value = +(S.rf * 100).toFixed(2); $("#in-mrp").value = +(S.mrp * 100).toFixed(2); $("#in-fee").value = +(S.fee * 100).toFixed(2); $("#in-hist").value = String(S.histYears);
+  $("#in-infl").value = +(S.infl * 100).toFixed(2); $("#in-skj").value = +(S.skj * 100).toFixed(2);
+  $("#in-tvol").value = +(S.targetVol * 100).toFixed(1); $("#in-tmu").value = +(S.targetMu * 100).toFixed(1); $("#in-cap").value = Math.round(S.cap * 100);
+  $("#in-shrink").checked = S.shrink; $("#in-tax").checked = S.tax; $("#in-real").checked = S.real;
+  renderStepState();
+}
+const setRadio = (sel, attr, val) => document.querySelectorAll(sel + " [" + attr + "]").forEach(b => b.setAttribute("aria-checked", String(b.getAttribute(attr) === val)));
+function renderStepState() {
+  document.body.classList.toggle("simple", !S.adv);
+  $("#mode-simple").setAttribute("aria-checked", String(!S.adv)); $("#mode-adv").setAttribute("aria-checked", String(S.adv));
+  const goal = S.mode === "maal";
+  $("#mode-fast").setAttribute("aria-checked", String(!goal)); $("#mode-maal").setAttribute("aria-checked", String(goal));
+  $("#f-goal").hidden = !goal; $("#f-monthly").hidden = goal; $("#f-conf").hidden = !goal;
+  $("#lbl-lump").textContent = goal ? "Det du har nå" : "Engangsbeløp nå";
+  $("#lbl-years").textContent = goal ? "Når vil du nå målet?" : "Hvor lenge skal pengene stå?";
+  $("#out-years").textContent = S.years + " år";
+  document.querySelectorAll("#conf-chips .chip").forEach(b => b.setAttribute("aria-checked", String(Math.abs(+b.dataset.conf - S.goalConf) < 1e-9)));
+  const rm = S.adv ? S.riskMode : "fall";
+  setRadio("#rmode", "data-rm", rm);
+  $("#prof-box").hidden = rm !== "fall"; $("#f-tvol").hidden = rm !== "vol"; $("#f-tmu").hidden = rm !== "mu";
+  $("#out-tvol").textContent = pct(S.targetVol, 1); $("#out-tmu").textContent = pct(S.targetMu, 1);
+  $("#tmu-hint").textContent = "Sparekontoen gir " + pct(S.rf, 1) + ". Siden finner fordelingen med minst svingning som gir dette.";
+  $("#profile-chips").innerHTML = PROFILER.map((p, i) => '<button type="button" class="chip" role="radio" id="prof-' + (i + 1) + '" data-p="' + (i + 1) + '" aria-checked="' + (S.profile === i + 1) + '">' + esc(p.navn) + "</button>").join("");
+  $("#profile-desc").innerHTML = "<b>" + esc(PROFILER[S.profile - 1].navn) + ".</b> " + esc(PROFILER[S.profile - 1].tekst);
+  setRadio("#safe-tg", "data-safe", S.safe);
+  setRadio("#method-tg", "data-m", S.method); $("#method-hint").textContent = METHOD_HINT[S.method];
+  $("#f-cap").hidden = S.method !== "mv"; $("#out-cap").textContent = pct(S.cap);
+  setRadio("#sim-tg", "data-sim", S.sim);
+  if (!D) return;
+  $("#safe-hint").textContent = S.safe === "spare" ? "Pengene som ikke investeres, står på sparekonto. De svinger ikke." : "Rentefond med statsobligasjoner. Treårsrenten er nå " + (D.rente3 != null ? pctTrim(D.rente3) : "ukjent") + ", og fondet faller litt når rentene stiger.";
+  const chk = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="var(--on-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $("#fund-list").innerHTML = assetsOf("fond").map(a => '<button type="button" class="fund" id="fund-' + a.id + '" data-f="' + a.id + '" aria-pressed="' + S.funds.includes(a.id) + '"><span class="box">' + chk + "</span><b>" + esc(a.navn) + "</b><small>" + esc(a.beskr) + "</small></button>").join("");
+  const stocks = S.stocks.filter(id => D.A.has(id));
+  $("#stock-chips").innerHTML = stocks.length ? stocks.map(id => '<span class="schip">' + esc(nm(id)) + '<button type="button" data-rm="' + id + '" aria-label="Fjern ' + esc(nm(id)) + '">×</button></span>').join("") : '<span class="hint">Ingen enkeltaksjer valgt.</span>';
+  const bySec = {};
+  for (const a of assetsOf("aksje")) if (!stocks.includes(a.id)) (bySec[a.sektor] = bySec[a.sektor] || []).push(a);
+  let opt = '<option value="">+ Legg til en aksje …</option>';
+  for (const sec of Object.keys(bySec).sort((x, y) => x.localeCompare(y, "nb"))) opt += '<optgroup label="' + esc(sec) + '">' + bySec[sec].sort((x, y) => x.navn.localeCompare(y.navn, "nb")).map(a => '<option value="' + a.id + '">' + esc(a.navn) + " (" + a.id + ")</option>").join("") + "</optgroup>";
+  $("#add-stock").innerHTML = opt;
+  const funds = S.funds.filter(id => D.A.has(id)), forced = !stocks.length ? 0 : !funds.length ? 1 : null, mv = S.adv && S.method === "mv";
+  const sh = $("#in-share"); sh.disabled = forced != null || mv; sh.value = Math.round((forced != null ? forced : S.stockShare) * 100);
+  $("#out-share").textContent = mv ? "velges av Markowitz" : pct(forced != null ? forced : S.stockShare);
+  $("#share-hint").textContent = mv ? "Med Markowitz bestemmer optimeringen hvor mye som går i aksjer." : forced === 0 ? "Legg til aksjer over hvis du vil eie enkeltaksjer." : forced === 1 ? "Du har ikke valgt noe fond, så alt investeres i aksjene." : "Resten går i fondene. Siden regner ikke med høyere avkastning for enkeltaksjer, bare mer svingning.";
+  renderViews();
+}
+function renderViews() {
+  if (!D) return;
+  const ids = [...S.funds, ...S.stocks].filter(id => D.A.has(id));
+  S.views = S.views.filter(v => ids.includes(v.id));
+  $("#views").innerHTML = S.views.map((v, i) =>
+    '<div class="view-row"><label class="vh" for="vw-id-' + i + '">Plassering</label><select id="vw-id-' + i + '" data-vi="' + i + '">' + ids.map(id => '<option value="' + id + '"' + (id === v.id ? " selected" : "") + ">" + esc(nm(id)) + "</option>").join("") + "</select>" +
+    '<label class="vh" for="vw-q-' + i + '">Forventet avkastning i prosent</label><input id="vw-q-' + i + '" data-vq="' + i + '" type="number" step="0.5" value="' + +(v.q * 100).toFixed(1) + '" aria-label="Forventet avkastning, prosent">' +
+    '<button type="button" class="x-btn" data-vdel="' + i + '" aria-label="Fjern meningen">×</button>' +
+    '<div class="chips" role="radiogroup" aria-label="Hvor sikker er du?">' + ["lav", "middels", "hoy"].map(c => '<button type="button" class="chip" role="radio" data-vc="' + i + '" data-c="' + c + '" aria-checked="' + (v.c === c) + '">' + (c === "hoy" ? "Ganske sikker" : c === "middels" ? "Litt sikker" : "Usikker") + "</button>").join("") + "</div></div>").join("") || '<p class="hint">Ingen meninger. Da brukes bare CAPM.</p>';
+}
+function renderTest() {
+  let h = "";
+  TEST.forEach((t, i) => { h += "<fieldset><legend>" + (i + 1) + ". " + esc(t.q) + "</legend>" + t.a.map((a, j) => '<label><input type="radio" name="tq' + i + '" id="tq' + i + "-" + j + '" value="' + j + '"' + (testAns[i] === j ? " checked" : "") + ">" + esc(a) + "</label>").join("") + "</fieldset>"; });
+  h += '<div class="test-res" id="test-res" aria-live="polite"></div>';
+  $("#risktest").innerHTML = h; renderTestResult();
+}
+function renderTestResult() {
+  const el = $("#test-res"); if (!el) return;
+  const n = testAns.filter(x => x != null).length;
+  if (n < TEST.length) { el.innerHTML = '<span class="hint">Svar på alle fem spørsmålene for å få et forslag (' + n + " av 5).</span>"; return; }
+  const score = testAns.reduce((a, b) => a + b, 0);
+  let p = score <= 3 ? 1 : score <= 6 ? 2 : score <= 9 ? 3 : score <= 12 ? 4 : 5;
+  const why = [];
+  if (testAns[0] === 0 && p > 2) { p = 2; why.push("Du kan trenge pengene innen to år, så profilen er satt ned."); }
+  if (testAns[0] === 1 && p > 3) { p = 3; why.push("Du kan trenge pengene innen fem år, så profilen er satt ned."); }
+  if (testAns[3] === 0) why.push("Bygg opp en buffer på sparekonto før du investerer.");
+  el.innerHTML = "<div>Testen foreslår <b>" + esc(PROFILER[p - 1].navn.toLowerCase()) + "</b>. " + esc(PROFILER[p - 1].tekst) + "</div>" + why.map(w => '<div class="hint">' + esc(w) + "</div>").join("") +
+    '<button type="button" class="btn" id="test-use" data-p="' + p + '">Bruk ' + esc(PROFILER[p - 1].navn.toLowerCase()) + "</button>";
+}
+
+let pending = false;
+function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; renderCurrent(); save(); }); }
+let moneyTimer = 0;
+function scheduleSoon() { clearTimeout(moneyTimer); moneyTimer = setTimeout(schedule, 220); }
+
+function bind() {
+  const money = (id, key) => { const el = $(id); el.addEventListener("input", () => { S[key] = parseKr(el.value); scheduleSoon(); }); el.addEventListener("blur", () => { el.value = NF0.format(S[key]); }); };
+  money("#in-lump", "lump"); money("#in-monthly", "monthly"); money("#in-goal", "goal");
+  $("#in-years").addEventListener("input", e => { S.years = +e.target.value; $("#out-years").textContent = S.years + " år"; scheduleSoon(); });
+  $("#mode-simple").addEventListener("click", () => { S.adv = false; renderStepState(); schedule(); });
+  $("#mode-adv").addEventListener("click", () => { S.adv = true; renderStepState(); schedule(); });
+  $("#mode-fast").addEventListener("click", () => { S.mode = "fast"; renderStepState(); schedule(); });
+  $("#mode-maal").addEventListener("click", () => { S.mode = "maal"; renderStepState(); schedule(); });
+  $("#conf-chips").addEventListener("click", e => { const b = e.target.closest("[data-conf]"); if (!b) return; S.goalConf = +b.dataset.conf; renderStepState(); schedule(); });
+  $("#profile-chips").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; S.profile = +b.dataset.p; renderStepState(); schedule(); $("#prof-" + S.profile).focus(); });
+  $("#rmode").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b) return; S.riskMode = b.dataset.rm; renderStepState(); schedule(); });
+  $("#safe-tg").addEventListener("click", e => { const b = e.target.closest("[data-safe]"); if (!b) return; S.safe = b.dataset.safe; renderStepState(); schedule(); });
+  $("#method-tg").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; S.method = b.dataset.m; renderStepState(); schedule(); });
+  $("#sim-tg").addEventListener("click", e => { const b = e.target.closest("[data-sim]"); if (!b) return; S.sim = b.dataset.sim; renderStepState(); schedule(); });
+  $("#in-tvol").addEventListener("input", e => { S.targetVol = +e.target.value / 100; $("#out-tvol").textContent = pct(S.targetVol, 1); scheduleSoon(); });
+  $("#in-tmu").addEventListener("input", e => { S.targetMu = +e.target.value / 100; $("#out-tmu").textContent = pct(S.targetMu, 1); scheduleSoon(); });
+  $("#in-cap").addEventListener("input", e => { S.cap = +e.target.value / 100; $("#out-cap").textContent = pct(S.cap); scheduleSoon(); });
+  $("#in-shrink").addEventListener("change", e => { S.shrink = e.target.checked; schedule(); });
+  $("#in-tax").addEventListener("change", e => { S.tax = e.target.checked; schedule(); });
+  $("#in-real").addEventListener("change", e => { S.real = e.target.checked; schedule(); });
+  $("#btn-test").addEventListener("click", e => { const box = $("#risktest"), open = box.hidden; box.hidden = !open; e.target.setAttribute("aria-expanded", String(open)); if (open) renderTest(); });
+  $("#risktest").addEventListener("change", e => { const m = e.target.name && e.target.name.match(/^tq(\d)$/); if (m) { testAns[+m[1]] = +e.target.value; renderTestResult(); } });
+  $("#risktest").addEventListener("click", e => { if (e.target.id === "test-use") { S.profile = +e.target.dataset.p; $("#risktest").hidden = true; $("#btn-test").setAttribute("aria-expanded", "false"); renderStepState(); schedule(); } });
+  $("#fund-list").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; const id = b.dataset.f; S.funds = S.funds.includes(id) ? S.funds.filter(x => x !== id) : [...S.funds, id]; renderStepState(); schedule(); const nb = $("#fund-" + id); if (nb) nb.focus(); });
+  $("#stock-chips").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b) return; S.stocks = S.stocks.filter(x => x !== b.dataset.rm); renderStepState(); schedule(); $("#add-stock").focus(); });
+  $("#add-stock").addEventListener("change", e => { const id = e.target.value; if (id && !S.stocks.includes(id)) { S.stocks = [...S.stocks, id]; renderStepState(); schedule(); } e.target.value = ""; });
+  $("#in-share").addEventListener("input", e => { S.stockShare = +e.target.value / 100; $("#out-share").textContent = pct(S.stockShare); scheduleSoon(); });
+  $("#btn-reset").addEventListener("click", () => { const keep = { rf: S.rf, mrp: S.mrp, fee: S.fee, histYears: S.histYears, adv: S.adv, infl: S.infl, skj: S.skj }; S = Object.assign(copy(DEFAULTS), keep); syncInputs(); schedule(); });
+  $("#fan-table-btn").addEventListener("click", e => { const t = $("#fan-table"), open = t.hidden; t.hidden = !open; e.target.setAttribute("aria-expanded", String(open)); e.target.textContent = open ? "Skjul tabellen" : "Vis tallene år for år"; if (open) renderFanTable(); });
+  $("#detaljer").addEventListener("toggle", () => { if ($("#detaljer").open) renderDetails(lastPlan); });
+  $("#wf-card").addEventListener("toggle", () => { if ($("#wf-card").open) { $("#wf-body").innerHTML = '<p class="hint">Regner …</p>'; setTimeout(renderWF, 30); } });
+  $("#fx-card").addEventListener("toggle", () => { if ($("#fx-card").open) renderFX(); });
+  const num = (id, key, f) => $(id).addEventListener("input", e => { const v = parseFloat(String(e.target.value).replace(",", ".")); if (isFinite(v)) { S[key] = f(v); scheduleSoon(); } });
+  num("#in-rf", "rf", v => clamp(v, 0, 15) / 100); num("#in-mrp", "mrp", v => clamp(v, 0, 12) / 100); num("#in-fee", "fee", v => clamp(v, 0, 3) / 100);
+  num("#in-infl", "infl", v => clamp(v, 0, 10) / 100); num("#in-skj", "skj", v => clamp(v, 0, 10) / 100);
+  $("#in-hist").addEventListener("change", e => { S.histYears = +e.target.value; schedule(); });
+  // Meninger
+  $("#view-add").addEventListener("click", () => { const ids = [...S.funds, ...S.stocks].filter(id => D && D.A.has(id)); if (!ids.length) return; const used = S.views.map(v => v.id); const id = ids.find(x => !used.includes(x)) || ids[0]; const P = getPlan(); const i = P ? P.ids.indexOf(id) : -1; S.views.push({ id, q: i >= 0 ? Math.round(P.st.muCapm[i] * 1000 + 20) / 1000 : 0.1, c: "middels" }); renderViews(); schedule(); });
+  $("#views").addEventListener("change", e => { const i = e.target.dataset.vi; if (i != null) { S.views[+i].id = e.target.value; schedule(); } });
+  $("#views").addEventListener("input", e => { const i = e.target.dataset.vq; if (i != null) { const v = parseFloat(String(e.target.value).replace(",", ".")); if (isFinite(v)) { S.views[+i].q = clamp(v, -50, 100) / 100; scheduleSoon(); } } });
+  $("#views").addEventListener("click", e => { const d = e.target.closest("[data-vdel]"); if (d) { S.views.splice(+d.dataset.vdel, 1); renderViews(); schedule(); return; } const c = e.target.closest("[data-vc]"); if (c) { S.views[+c.dataset.vc].c = c.dataset.c; renderViews(); schedule(); } });
+  // Sjekk det du eier
+  $("#hold-cash").addEventListener("input", e => { H.cash = parseKr(e.target.value); H.example = false; $("#hold-ex").hidden = true; scheduleSoon(); });
+  $("#hold-cash").addEventListener("blur", e => { e.target.value = NF0.format(H.cash); });
+  $("#hold-rows").addEventListener("input", e => { const i = e.target.dataset.i; if (i == null || e.target.tagName !== "INPUT") return; H.rows[+i].kr = parseKr(e.target.value); H.example = false; $("#hold-ex").hidden = true; scheduleSoon(); });
+  $("#hold-rows").addEventListener("change", e => { const i = e.target.dataset.i; if (i == null || e.target.tagName !== "SELECT") return; H.rows[+i].id = e.target.value; H.example = false; $("#hold-ex").hidden = true; schedule(); });
+  $("#hold-rows").addEventListener("focusout", e => { const i = e.target.dataset.i; if (i != null && e.target.tagName === "INPUT") e.target.value = NF0.format(H.rows[+i].kr || 0); });
+  $("#hold-rows").addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return; H.rows.splice(+b.dataset.del, 1); H.example = false; renderHoldInputs(); schedule(); });
+  $("#hold-add").addEventListener("click", () => { H.rows.push({ id: "GLOBAL", kr: 0 }); H.example = false; renderHoldInputs(); $("#hold-id-" + (H.rows.length - 1)).focus(); });
+  $("#hold-clear").addEventListener("click", () => { H = { cash: 0, rows: [{ id: "GLOBAL", kr: 0 }], example: false }; renderHoldInputs(); schedule(); });
+  $("#hold-example").addEventListener("click", () => { H = copy(EXAMPLE_HOLD); renderHoldInputs(); schedule(); });
+  // Lekepenger
+  $("#lk-start").addEventListener("change", e => { L.startSel = e.target.value; save(); });
+  $("#lk-amount").addEventListener("input", e => { L.amount = Math.max(1000, parseKr(e.target.value)); });
+  $("#lk-amount").addEventListener("blur", e => { e.target.value = NF0.format(L.amount); });
+  $("#lk-go").addEventListener("click", () => {
+    if (L.mode === "idag") { if (!D.Nd) return; L.idag = { start: D.dager[D.Nd - 1], cash0: L.amount, trades: [] }; }
+    else { const t = M.weekIndex(D, L.startSel || D.uker[0]); L.maskin = { start: D.uker[t], cur: D.uker[t], cash0: L.amount, trades: [] }; }
+    lkMsg(""); save(); renderLeke(); $("#lk-asset").focus();
+  });
+  $("#lk-time").addEventListener("click", e => { const b = e.target.closest("[data-step]"); if (!b || !L.maskin) return; const t = Math.min(D.N - 1, M.weekIndex(D, L.maskin.cur) + +b.dataset.step); L.maskin.cur = D.uker[t]; lkMsg(""); save(); renderLeke(); });
+  $("#lk-asset").addEventListener("change", e => { lkSel = e.target.value; renderLeke(); });
+  $("#lk-kr").addEventListener("blur", e => { e.target.value = NF0.format(parseKr(e.target.value)); });
+  $("#lk-buy").addEventListener("click", () => lkTrade(1));
+  $("#lk-sell").addEventListener("click", () => lkTrade(-1));
+  $("#lk-plan").addEventListener("click", lkBuyPlan);
+  $("#lk-reset").addEventListener("click", () => { if (L.mode === "idag") L.idag = null; else L.maskin = null; lkMsg(""); save(); renderLeke(); });
+  // Del planen
+  $("#share-copy").addEventListener("click", async () => {
+    const code = planCode($("#share-amt").checked), box = $("#share-code");
+    box.value = code; box.hidden = false; box.select();
+    let ok = false; try { if (navigator.clipboard) { await navigator.clipboard.writeText(code); ok = true; } } catch (e) { ok = false; }
+    shareMsg(ok ? "Koden er kopiert. Lim den inn i en melding." : "Koden er markert. Kopier den selv (Cmd+C eller hold fingeren på den).");
+  });
+  $("#share-amt").addEventListener("change", () => { if (!$("#share-code").hidden) $("#share-code").value = planCode($("#share-amt").checked); });
+  $("#share-use").addEventListener("click", () => {
+    const o = readCode($("#share-in").value);
+    if (!o) { shareMsg("Fant ingen gyldig plankode. Den starter med PLAN1-."); return; }
+    for (const k of SHARE_KEYS.concat(SHARE_AMT)) if (k in o) S[k] = o[k];
+    sanitize(); syncInputs(); renderViews(); schedule();
+    shareMsg("Planen fra koden er lagt inn" + (SHARE_AMT.some(k => k in o) ? ", med beløpene." : ". Beløpene dine er ikke endret."));
+    $("#share-in").value = "";
+  });
+  // Kostnader
+  num("#in-c2", "c2", v => clamp(v, 0, 3) / 100); num("#in-c3", "c3", v => clamp(v, 0, 3) / 100);
+  // Hva bør jeg kjøpe
+  $("#hold-mnd").addEventListener("input", e => { H.mnd = parseKr(e.target.value); scheduleSoon(); });
+  $("#hold-mnd").addEventListener("blur", e => { e.target.value = NF0.format(H.mnd == null ? (lastMonthly != null ? lastMonthly : S.monthly) : H.mnd); });
+  // Min portefølje
+  $("#mp-go").addEventListener("click", () => mpStart(false));
+  $("#mp-local").addEventListener("click", () => mpStart(true));
+  $("#mp-retry").addEventListener("click", () => { mpConnect(); });
+  $("#mp-amount").addEventListener("blur", e => { e.target.value = NF0.format(Math.max(1000, parseKr(e.target.value))); });
+  $("#mp-asset").addEventListener("change", e => { mpSel = e.target.value; renderMin(); });
+  $("#mp-kr").addEventListener("blur", e => { e.target.value = NF0.format(parseKr(e.target.value)); });
+  $("#mp-dep").addEventListener("blur", e => { e.target.value = NF0.format(parseKr(e.target.value)); });
+  $("#mp-buy").addEventListener("click", () => mpTrade(1));
+  $("#mp-sell").addEventListener("click", () => mpTrade(-1));
+  $("#mp-plan").addEventListener("click", mpBuyPlan);
+  $("#mp-dep-btn").addEventListener("click", mpDeposit);
+  $("#mp-del").addEventListener("click", mpDeleteAsk);
+  // Mobilfeltet og navigasjon
+  $("#bb-btn").addEventListener("click", () => { $("#resultater").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
+  window.addEventListener("scroll", updateBottomBar, { passive: true });
+  window.addEventListener("resize", updateBottomBar);
+  window.addEventListener("hashchange", route);
+}
+function updateBottomBar() {
+  const bb = $("#bottombar");
+  if (currentView() !== "plan" || !lastPlan || window.innerWidth > 920) { bb.hidden = true; return; }
+  const r = $("#resultater").getBoundingClientRect();
+  bb.hidden = !(r.top > window.innerHeight - 40);
+}
+
+/* ---------- Visninger ---------- */
+const VIEWS = ["plan", "sjekk", "leke", "min", "metode"];
+function currentView() { const h = location.hash.replace("#", ""); return VIEWS.includes(h) ? h : "plan"; }
+function route() {
+  const v = currentView();
+  for (const name of VIEWS) $("#view-" + name).hidden = name !== v;
+  document.querySelectorAll(".tab").forEach(t => { if (t.dataset.view === v) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
+  if (D) renderCurrent();
+  updateBottomBar();
+}
+function renderCurrent() {
+  if (!D) return;
+  const v = currentView();
+  if (v === "plan") renderPlan();
+  else if (v === "sjekk") renderHold();
+  else if (v === "leke") renderLeke();
+  else if (v === "min") renderMin();
+  else renderMethod();
+  updateBottomBar();
+}
+
+/* ---------- Personvern: husk eller glem ---------- */
+const ICON_LOCK = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+function renderPrivacy() {
+  for (const v of VIEWS) {
+    const el = $("#privacy-" + v); if (!el) continue;   // Min portefølje har egen forklaring om lagring
+    el.innerHTML = '<div class="privacy-head">' + ICON_LOCK + "<div><b>Tallene dine blir hos deg</b><p>Siden sender ikke det du skriver inn her noe sted, og ingen andre kan se det. Som standard glemmes alt når du lukker fanen" + (v === "leke" ? ", også tidsmaskinen" : "") + ".</p></div></div>" +
+      '<label class="check" for="remember-' + v + '"><input type="checkbox" id="remember-' + v + '" data-remember' + (remember ? " checked" : "") + ">Husk tallene mine på denne enheten</label>" +
+      '<div class="row-btns"><button type="button" class="link-btn" data-wipe>Slett alt fra denne enheten</button>' + (v !== "metode" ? '<button type="button" class="link-btn" data-goto="personvern">Les om personvern</button>' : "") + "</div>" +
+      '<p class="privacy-status" role="status" hidden></p>';
+  }
+}
+function privacyStatus(msg) { document.querySelectorAll(".privacy-status").forEach(p => { if (p.id) return; p.textContent = msg; p.hidden = false; }); }
+document.addEventListener("change", e => {
+  if (!e.target.matches("[data-remember]")) return;
+  if (e.target.checked) {
+    remember = store.set(KEY_REMEMBER, "1");
+    if (remember) { save(); privacyStatus("Tallene huskes på denne enheten til du sletter dem."); }
+    else privacyStatus("Nettleseren din tillater ikke lagring her, så ingenting blir husket.");
+  } else { remember = false; forget(); privacyStatus("Tallene huskes ikke lenger. Det som var lagret, er slettet."); }
+  document.querySelectorAll("[data-remember]").forEach(c => { c.checked = remember; });
+});
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-wipe]")) {
+    forget(); remember = false;
+    S = copy(DEFAULTS); H = copy(EXAMPLE_HOLD); L = copy(LDEF); testAns = [];
+    if (D) { sanitize(); syncInputs(); renderHoldInputs(); if (!$("#risktest").hidden) renderTest(); }
+    renderPrivacy(); privacyStatus("Alt er slettet fra denne enheten." + (mpWhere === "konto" && MP ? " Min portefølje i Claude-kontoen er ikke slettet; det gjør du med «Slett porteføljen» der." : "")); schedule();
+    return;
+  }
+  const sc = e.target.closest("[data-scroll]");
+  if (sc) {
+    e.preventDefault();
+    const id = sc.dataset.scroll;
+    if (location.hash !== "#metode") location.hash = "#metode";
+    setTimeout(() => { const t = document.getElementById(id); if (t) t.scrollIntoView({ block: "start" }); }, 80);
+    return;
+  }
+  const g = e.target.closest("[data-goto]");
+  if (g) {
+    const id = g.dataset.goto;
+    if (location.hash !== "#metode") location.hash = "#metode";
+    setTimeout(() => { const t = document.getElementById(id); if (t) t.scrollIntoView({ block: "start" }); }, 80);
+  }
+});
+
+/* ---------- Skrifttyper: ligger sammen med siden, ingen kall til andre nettsteder ---------- */
+if (window.FontFace && document.fonts) {
+  [["Inter", "inter-latin.woff2", "400 700"], ["Schibsted Grotesk", "schibsted-grotesk-latin.woff2", "600 800"]].forEach(([fam, url, w]) => {
+    fetch(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then(buf => new FontFace(fam, buf, { weight: w, style: "normal", display: "swap" }).load())
+      .then(f => document.fonts.add(f))
+      .catch(() => { /* systemskrift brukes i stedet */ });
+  });
+}
+
+/* ---------- Oppstart ---------- */
+function sanitize() {
+  for (const k of Object.keys(DEFAULTS)) if (!(k in S) || S[k] == null) S[k] = copy(DEFAULTS)[k];
+  S.years = clamp(Math.round(+S.years || 10), 1, 40); S.profile = clamp(Math.round(+S.profile || 3), 1, 5);
+  S.stockShare = clamp(+S.stockShare || 0, 0, 1); S.lump = Math.max(0, +S.lump || 0); S.monthly = Math.max(0, +S.monthly || 0); S.goal = Math.max(0, +S.goal || 0);
+  if (![0.5, 0.75, 0.9].includes(S.goalConf)) S.goalConf = 0.75;
+  if (!Array.isArray(S.funds)) S.funds = DEFAULTS.funds.slice(); if (!Array.isArray(S.stocks)) S.stocks = DEFAULTS.stocks.slice();
+  S.funds = S.funds.filter(id => D.A.has(id) && D.A.get(id).t === "fond"); S.stocks = S.stocks.filter(id => D.A.has(id) && D.A.get(id).t === "aksje" && !D.A.get(id).syntetisk);
+  if (![3, 5, 10].includes(+S.histYears)) S.histYears = 5;
+  S.rf = clamp(+S.rf || 0, 0, 0.15); S.mrp = clamp(+S.mrp || 0, 0, 0.12); S.fee = clamp(+S.fee || 0, 0, 0.03);
+  S.adv = S.adv === true; S.tax = S.tax === true; S.real = S.real === true; S.shrink = S.shrink !== false;
+  if (!["spare", "halv", "rente"].includes(S.safe)) S.safe = "spare";
+  if (!["erc", "mv", "ew"].includes(S.method)) S.method = "erc";
+  if (!["fall", "vol", "mu"].includes(S.riskMode)) S.riskMode = "fall";
+  if (!["boot", "norm"].includes(S.sim)) S.sim = "boot";
+  S.targetVol = clamp(+S.targetVol || 0.1, 0.01, 0.3); S.targetMu = clamp(+S.targetMu || 0.07, 0, 0.15); S.cap = clamp(+S.cap || 0.35, 0.1, 1);
+  S.infl = clamp(isFinite(+S.infl) ? +S.infl : 0.025, 0, 0.1); S.skj = clamp(isFinite(+S.skj) ? +S.skj : 0.036, 0, 0.1);
+  S.c2 = clamp(isFinite(+S.c2) ? +S.c2 : 0.005, 0, 0.03); S.c3 = clamp(isFinite(+S.c3) ? +S.c3 : 0.015, 0, 0.03);
+  if (!["fast", "maal"].includes(S.mode)) S.mode = "fast";
+  if (!(Array.isArray(S.funds))) S.funds = [];
+  S.views = (Array.isArray(S.views) ? S.views : []).filter(v => v && D.A.has(v.id) && isFinite(+v.q)).map(v => ({ id: v.id, q: clamp(+v.q, -0.5, 1), c: ["lav", "middels", "hoy"].includes(v.c) ? v.c : "middels" })).slice(0, 10);
+  if (!Array.isArray(H.rows)) H.rows = []; H.rows = H.rows.filter(r => r && D.A.has(r.id)).map(r => ({ id: r.id, kr: Math.max(0, +r.kr || 0) })); H.cash = Math.max(0, +H.cash || 0); H.mnd = H.mnd == null || !isFinite(+H.mnd) ? null : Math.max(0, +H.mnd);
+  // Lekepenger
+  L.mode = "maskin"; L.idag = null;   // «Fra i dag» er flyttet til Min portefølje
+  L.amount = Math.max(1000, +L.amount || 100000);
+  if (typeof L.startSel !== "string") L.startSel = LDEF.startSel;
+  const okGame = (g, dates) => g && typeof g.start === "string" && Array.isArray(g.trades) && +g.cash0 > 0 && dates.length && g.start <= dates[dates.length - 1];
+  if (!okGame(L.maskin, D.uker)) L.maskin = null;
+  else { L.maskin.cash0 = +L.maskin.cash0; if (typeof L.maskin.cur !== "string" || L.maskin.cur < L.maskin.start) L.maskin.cur = L.maskin.start; L.maskin.trades = L.maskin.trades.filter(t => t && D.A.has(t.id) && typeof t.dato === "string" && isFinite(+t.kr)).map(t => ({ dato: t.dato, id: t.id, kr: +t.kr })); }
+  if (!okGame(L.idag, D.dager)) L.idag = null;
+  else { L.idag.cash0 = +L.idag.cash0; if (L.idag.start < D.dager[0]) L.idag.start = D.dager[0]; L.idag.trades = L.idag.trades.filter(t => t && D.A.has(t.id) && typeof t.dato === "string" && isFinite(+t.kr)).map(t => ({ dato: t.dato < D.dager[0] ? D.dager[0] : t.dato, id: t.id, kr: +t.kr })); }
+}
+// Når siden publiseres på nytt mens den er åpen, settes tallene tilbake
+const hot = window.claude && window.claude.hot;
+function start(data) {
+  if (data && data.S) { S = Object.assign(copy(DEFAULTS), data.S); if (data.H) H = data.H; if (data.L) L = Object.assign(copy(LDEF), data.L); }
+  bind(); renderPrivacy(); syncInputs(); route();
+  fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(arr => {
+    D = M.prepare(arr);
+    sanitize(); syncInputs(); renderHoldInputs();
+    document.querySelectorAll(".m-date").forEach(e => { e.textContent = dateNo(D.meta.oppdatert); });
+    resizeObs.observe($("#fan")); resizeObs.observe($("#front"));
+    route();
+    mpConnect();
+  }).catch(err => {
+    $("#r-title").textContent = "Fant ikke kursdataene";
+    $("#r-alloc").innerHTML = '<p class="empty">Kursene kunne ikke lastes. Last siden på nytt om litt.</p>';
+    console.error(err);
+  });
+}
+// Tallene tas bare vare på ved ny versjon hvis brukeren har bedt siden huske dem
+try { if (hot && hot.snapshot) hot.snapshot(() => remember ? JSON.parse(JSON.stringify({ S, H, L })) : {}); } catch (e) { /* ikke tilgjengelig */ }
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+}
+
+</script>
+</body>
+</html>
