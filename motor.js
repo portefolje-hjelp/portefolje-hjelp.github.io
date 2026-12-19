@@ -44,7 +44,7 @@ function prepare(arr) {
     const d = rec.d ? Float64Array.from(rec.d, v => v == null ? NaN : v) : new Float64Array(Nd).fill(NaN);
     let last = NaN; for (let i = Nd - 1; i >= 0; i--) if (d[i] > 0) { last = d[i]; break; }
     if (!(last > 0)) last = p[N - 1];
-    A.set(rec.id, { id: rec.id, t: rec.t, navn: rec.navn, sektor: rec.sektor, beskr: rec.beskr || "", kilde: rec.kilde || "", p, r, d, first, last });
+    A.set(rec.id, { id: rec.id, t: rec.t, navn: rec.navn, sektor: rec.sektor, beskr: rec.beskr || "", kilde: rec.kilde || "", p, r, d, first, last, u: Array.isArray(rec.u) && rec.u.every(x => isFinite(x)) ? rec.u : null });
   }
   // Sparekonto: styringsrenten uke for uke (avkastning i uke t)
   const rate = Float64Array.from(meta.styringsrente || [], v => v == null ? NaN : v / 100);
@@ -106,6 +106,36 @@ function covariance(cols, shrink) {
   return { C: S.map((r, i) => r.map((x, j) => (delta * F[i][j] + (1 - delta) * x) * T / (T - 1))), delta, rbar };
 }
 
+// Årlig varians for den midterste aksjen (medianen) av alle aksjene i datasettet, i samme periode
+function typiskVarians(D, W) {
+  D.typisk = D.typisk || {}; if (D.typisk[W]) return D.typisk[W];
+  const v = []; for (const a of D.A.values()) if (a.t === "aksje" && !a.syntetisk) { const s = covariance([a.rx.subarray(D.N - W, D.N)], false); v.push(s.C[0][0] * 52); }
+  v.sort((a, b) => a - b); return D.typisk[W] = v.length ? v[v.length >> 1] : 0;
+}
+// Ren historikk for én plassering, fra den første kursen siden har: avkastning per år med utbytte, svingning og største fall
+function historikk(D, id) {
+  const a = D.A.get(id); if (!a || !a.p) return null; const f = a.first, N = D.N, år = (N - 1 - f) * 7 / 365.25; if (!(år > 1)) return null;
+  return Object.assign(serieTall(D, a.p, f), { fra: D.uker[f], utbytte: a.u });
+}
+function serieTall(D, v, f) {
+  const N = D.N; let n = 0, s = 0, q = 0; for (let t = f + 1; t < N; t++) { const r = v[t] / v[t - 1] - 1; n++; s += r; q += r * r; }
+  return { avk: Math.pow(v[N - 1] / v[f], 365.25 / ((N - 1 - f) * 7)) - 1, vol: Math.sqrt((q - s * s / n) / (n - 1) * 52), fall: maxDD(v, f, N - 1).dd };
+}
+// Risikotall 1–7 som på faktaarket til fond (KID, EU-forordning 2017/653, vedlegg II): svingning per år de siste 5 årene.
+// Fondene bruker «VaR-ekvivalent volatilitet» fra dagskurser; uten skjevhet og tykke haler er den lik vanlig svingning per år.
+const RISIKO_GRENSER = [0.005, 0.05, 0.12, 0.20, 0.30, 0.80];
+function risikotall(D, v) {
+  const f = Math.max(0, D.N - 1 - 260), vol = serieTall(D, v, f).vol;
+  let k = 1; for (const g of RISIKO_GRENSER) if (vol >= g) k++;
+  return { k, vol, fra: D.uker[f] };
+}
+// Dårligste hele kalenderår
+function versteAar(D, v) {
+  let ut = null, fra = 0; const iår = D.uker[D.N - 1].slice(0, 4);
+  for (let t = 1; t < D.N; t++) if (D.uker[t].slice(0, 4) !== D.uker[t - 1].slice(0, 4)) { const r = v[t - 1] / v[fra] - 1, y = D.uker[t - 1].slice(0, 4); if (y !== iår && (!ut || r < ut.r)) ut = { r, y }; fra = t - 1; }
+  return ut;
+}
+
 /* ---------- Statistikk for valgte plasseringer ---------- */
 // o: { histYears, shrink, rf, mrp, fee, views: [{id, q, c}] }
 function buildStats(D, ids, o) {
@@ -116,7 +146,7 @@ function buildStats(D, ids, o) {
   const C = cv.C.map(r => r.map(x => x * 52));
   const b = ids.map((id, i) => beta(cols[i], M, 0, W - 1));
   ids.forEach((id, i) => {
-    if (A.get(id).syntetisk) { b[i] = 1; C[i][i] += Math.max(0.04, 0.35 * 0.35 - C[i][i]); }   // en enkeltaksje svinger mer enn børsen
+    if (A.get(id).syntetisk) { b[i] = 1; C[i][i] = Math.max(C[i][i], typiskVarians(D, W)); }   // svinger som den midterste av aksjene i datasettet
   });
   const bAdj = b.map(x => 2 / 3 * x + 1 / 3);
   const termPrem = D.rente3 != null ? D.rente3 - D.rateNow : 0;
@@ -313,7 +343,11 @@ function computePlan(D, cfg) {
   const full = (a, w) => { const out = new Array(ids.length).fill(0); for (let i = 0; i < kR; i++) out[i] = a * w[i]; if (b > 0) out[rI] = (1 - a) * b; return out; };
   const statsAt = (a, w) => { const wf = full(a, w); return { mu: dot(wf, st.mu) + (1 - a) * (1 - b) * cfg.rf, vol: Math.sqrt(Math.max(0, quad(wf, st.C))) }; };
 
+  // Laveste og høyeste forventede avkastning med dette utvalget (grensene på glidebryteren)
+  const range = kR ? [statsAt(0, wR).mu, Math.max(statsAt(1, wR).mu, Fr ? Fr[Fr.length - 1].mu : -Infinity)] : [muS, muS];
+
   // 2) Hvor mye som skal stå trygt
+  let own = false;
   let a = 0, rr = kR ? mixReturns(D, risky, wR) : new Float64Array(D.N);
   if (kR) {
     if (cfg.riskMode === "vol" || cfg.riskMode === "mu") {
@@ -327,6 +361,13 @@ function computePlan(D, cfg) {
         if ((key === "vol" ? p.vol : p.mu) < target - 1e-4) note = "maks";
       } else { a = 1; note = "maks"; }
     } else a = shareForLimit(D, rr, cfg.L, safe);
+    // Egne vekter: brukeren har satt andelene selv. Det som ikke er fordelt, står trygt.
+    if (cfg.own) {
+      const o = risky.map(id => Math.max(0, +cfg.own[id] || 0)), s = sum(o);
+      own = true; note = null; a = Math.min(1, s);
+      if (s > 0) { wR = o.map(x => x / s); rr = mixReturns(D, risky, wR); }
+      share = s > 0 ? sum(o.slice(funds.length)) / s : 0;
+    }
   }
   const w = full(a, wR), cash = (1 - a) * (1 - b);
   const s = statsAt(a, wR), idx = planIndex(D, rr, a, safe), dd = maxDD(idx, 0, D.N - 1).dd;
@@ -334,7 +375,28 @@ function computePlan(D, cfg) {
   const hist = new Float64Array(D.N); for (let t = 1; t < D.N; t++) hist[t] = idx[t] / idx[t - 1] - 1;
   const rc = riskContrib(w, st.C);
   const mix = kR ? { mu: dot(wR, ri.map(i => st.mu[i])), vol: Math.sqrt(quad(wR, sub(st.C, ri))) } : null;
-  return { ids, funds, stocks, risky, st, w, wR, a, b, cash, share, mu: s.mu, vol: s.vol, muS, mix, idx, hist, dd, rc, safe, note, method, Fr };
+  return { ids, funds, stocks, risky, st, w, wR, a, b, cash, share, mu: s.mu, vol: s.vol, muS, mix, idx, hist, dd, rc, safe, note, method, Fr, range, own };
+}
+
+/* ---------- Egne vekter ---------- */
+// W: andel av alle pengene per id. Det som mangler opp til 1, er den trygge delen ("_TRYGG").
+// Setter summen av keys til target og lar resten krympe eller vokse i samme forhold, så alt alltid blir 100 %.
+// base: forslaget, brukes som forhold når en gruppe står på null.
+function shiftWeights(W, keys, target, base) {
+  target = clamp(target, 0, 1);
+  const all = Object.keys(W), inn = keys.filter(k => all.includes(k)), ut = all.filter(k => !inn.includes(k)), out = {};
+  const fill = (ks, tot) => {
+    const s = sum(ks.map(k => W[k])); let w = ks.map(k => W[k]);
+    if (s <= 1e-9) { w = ks.map(k => (base && base[k]) || 0); if (sum(w) <= 1e-9) w = ks.map(() => 1); }
+    const t = sum(w); ks.forEach((k, i) => { out[k] = tot * w[i] / t; });
+  };
+  if (!inn.length) return Object.assign({}, W);
+  if (!ut.length) { fill(inn, 1); return out; }
+  fill(inn, target);
+  // Var alt i gruppen fra før, går det som blir til overs til den trygge delen
+  if (sum(ut.map(k => W[k])) <= 1e-9 && ut.includes("_TRYGG")) ut.forEach(k => { out[k] = k === "_TRYGG" ? 1 - target : 0; });
+  else fill(ut, 1 - target);
+  return out;
 }
 
 /* ---------- Kriser ---------- */
@@ -345,10 +407,12 @@ const KRISER = [
   { navn: "Rentesjokket", tid: "2022", fra: "2021-12-31", til: "2022-10-14" }
 ];
 function crisisTable(D, idx) {
-  const ref = planIndex(D, D.A.get("NORGE").rx, 1, D.cashW);
+  const ref = planIndex(D, D.A.get("NORGE").rx, 1, D.cashW), alle = maxDD(idx, 0, D.N - 1), alleR = maxDD(ref, 0, D.N - 1);
   return KRISER.map(k => {
     const i0 = weekIndex(D, k.fra), i1 = weekIndex(D, k.til);
-    const p = maxDD(idx, i0, i1), r = maxDD(ref, i0, i1);
+    // Ligger bunnen for det største fallet i denne krisen, brukes det fallet. Da blir tallet det samme som «største fall» ellers på siden.
+    const inni = x => x.dd > 0 && x.troughT >= i0 && x.troughT <= i1;
+    const p = inni(alle) ? alle : maxDD(idx, i0, i1), r = inni(alleR) ? alleR : maxDD(ref, i0, i1);
     return Object.assign({}, k, { plan: p.dd, rec: recovery(idx, p), ref: r.dd });
   });
 }
@@ -554,7 +618,7 @@ function benchRun(D, ids, w, startDs, tEnd, amount, axis, flows, cashShare) {
 
 return { KONF, KRISER, NSIM, SKATT_ASK, SKATT_RENTE, clamp, dot, mulv, quad, sub, sum, rng, solve, prepare, beta, covariance, buildStats, blackLitterman,
   erc, riskContrib, projCap, solveMV, frontier, tangency, frontierAtVol, frontierAtMu, mixReturns, planIndex, maxDD, recovery, shareForLimit,
-  weekIndex, dayIndex, computePlan, crisisTable, simNormal, simBoot, solveGoal, probGoal, taxAdjuster, cashTaxDrag, realFactor, walkForward,
-  priceWeek, priceDay, paperRun, benchRun };
+  weekIndex, dayIndex, computePlan, shiftWeights, crisisTable, simNormal, simBoot, solveGoal, probGoal, taxAdjuster, cashTaxDrag, realFactor, walkForward,
+  priceWeek, priceDay, paperRun, benchRun, historikk, serieTall, versteAar, typiskVarians, RISIKO_GRENSER, risikotall };
 })();
 if (typeof module !== "undefined") module.exports = Motor;

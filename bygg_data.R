@@ -103,6 +103,9 @@ hent <- function(sym) {
   px <- if (!is.null(adj) && length(adj) == length(ts)) adj else r$indicators$quote[[1]]$close[[1]]
   tz <- r$meta$exchangeTimezoneName; if (is.null(tz)) tz <- "Europe/Oslo"
   d <- data.frame(dato = as.Date(as.POSIXct(ts, origin = "1970-01-01", tz = tz)), kurs = as.numeric(px))
+  # faktor: kursen med utbytte delt på kursen uten. Den vokser hver gang det betales utbytte.
+  cl <- as.numeric(r$indicators$quote[[1]]$close[[1]])
+  d$faktor <- if (length(cl) == nrow(d)) d$kurs / cl else NA_real_
   d <- d[!is.na(d$kurs) & d$kurs > 0, ]
   d <- d[!duplicated(d$dato, fromLast = TRUE), ]
   cache[[sym]] <- d
@@ -174,6 +177,15 @@ daglig_nok <- function(f) {
   d
 }
 
+# Historisk utbytte i andel av kursen: snitt per år i hele perioden, og de siste tolv månedene
+utbytte <- function(d) {
+  d <- d[is.finite(d$faktor) & d$faktor > 0, ]
+  if (nrow(d) < 250) return(NULL)
+  n <- nrow(d); aar <- as.numeric(d$dato[n] - d$dato[1]) / 365.25
+  for12 <- paa_datoer(d, d$dato[n] - 365, "faktor")
+  round(c((d$faktor[n] / d$faktor[1])^(1 / aar) - 1, d$faktor[n] / for12 - 1), 4)
+}
+
 alle <- list()
 for (f in fond) {
   message("Henter ", f$sym, " (", f$id, ") ...")
@@ -225,7 +237,8 @@ for (id in names(alle)) {
   if (sum(!is.na(p)) < 52 * MIN_AAR) next
   dd <- paa_datoer(x$d, dager)
   dd[dager < min(x$d$dato)] <- NA
-  rec <- c(x$meta, list(p = signif(p, 6), d = signif(dd, 6)))
+  u <- if (is.null(x$d$faktor) || id == "NORGE") NULL else utbytte(x$d)   # OBX har utbytte bakt inn fra før
+  rec <- c(x$meta, if (!is.null(u)) list(u = u), list(p = signif(p, 6), d = signif(dd, 6)))
   linjer <- c(linjer, toJSON(rec, auto_unbox = TRUE, na = "null", digits = NA))
 }
 rente_uke <- round(paa_datoer(setNames(kpra, c("dato", "kurs")), uker), 3)
