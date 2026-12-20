@@ -316,6 +316,12 @@ input[type=range].tom{--c:var(--faint)}
 #r-title:focus,#imp-t:focus,#h-title:focus{outline:none}
 #imp #imp-err{margin:0 0 14px}
 .feil{color:var(--neg);font-size:.9rem;font-weight:600}
+.feil.info{color:var(--muted);font-weight:500}
+#imp-dobbelt{white-space:pre-line}
+.more.bruk{margin:4px 0 10px;font-size:.9rem}
+.more.bruk ol.steg{margin:8px 0 10px;padding-left:20px}
+.more.bruk ol.steg li{margin:4px 0}
+.more.bruk p{margin:8px 0;color:var(--muted)}
 .home-plan h2,.home h2{font-size:1.28rem}
 .home .wide{grid-column:1/-1}
 .home-sjekk{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
@@ -477,6 +483,11 @@ details.card[open] > summary .chev{transform:rotate(180deg)}
 .velg{display:grid;gap:10px;margin-top:4px}
 .velg[hidden]{display:none}
 .velg input[type=search]{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);font:500 1rem/1.3 var(--font-body)}
+.fond-forslag{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:transparent;font-size:.92rem}
+.fond-forslag[hidden]{display:none}
+.fond-forslag p{margin:0}
+.fond-typer{display:flex;flex-wrap:wrap;gap:8px}
+.fond-typer .btn-2{white-space:normal;text-align:left}
 .velg-liste{max-height:340px;overflow-y:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
 .velg-liste h3{font:600 .8rem/1.2 var(--font-body);color:var(--muted);padding:14px 0 4px}
 .velg-liste label{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 2px;font-size:.92rem;cursor:pointer}
@@ -484,9 +495,11 @@ details.card[open] > summary .chev{transform:rotate(180deg)}
 .velg-liste label[hidden],.velg-liste section[hidden]{display:none}
 .velg-liste input{accent-color:var(--accent);width:18px;height:18px;margin:0;flex:none}
 .velg-liste small{margin-left:auto;padding-right:8px;color:var(--muted);white-space:nowrap}
+.velg-liste .fond-gr small{white-space:normal;text-align:right;max-width:46%;font-size:.8rem}
 .velg-liste input:disabled ~ *{color:var(--muted)}
 .velg-liste label:has(:disabled){cursor:default}
 .hold-row .x-btn{grid-column:2;grid-row:1}
+.hold-row .hold-fond-navn{grid-column:1 / -1;color:var(--muted);font-size:.82rem;line-height:1.35}
 .hold-row .money{grid-column:1 / -1}
 .hold-row .money input{padding:9px 0;font-size:.95rem}
 .hold-row select{padding:9px 10px;font-size:.88rem}
@@ -652,7 +665,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
   .mini-assump{grid-template-columns:minmax(0,1fr)}
 }
 </style>
-<script>(function(){var n=/\.github\.io$/i.test(location.hostname)||/[?&]nett=1(&|$)/.test(location.search);if(!n)return;document.documentElement.classList.add("pa-nett");var x=false;try{x=top!==self&&top.location.origin!==location.origin}catch(e){x=true}if(x)document.documentElement.style.display="none";var m=document.createElement("meta");m.httpEquiv="Content-Security-Policy";m.content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";document.head.appendChild(m);})();</script>
+<script>(function(){var n=/\.github\.io$/i.test(location.hostname)||/[?&]nett=1(&|$)/.test(location.search);if(!n)return;document.documentElement.classList.add("pa-nett");var x=false;try{x=top!==self&&top.location.origin!==location.origin}catch(e){x=true}if(x)document.documentElement.style.display="none";var m=document.createElement("meta");m.httpEquiv="Content-Security-Policy";m.content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";document.head.appendChild(m);})();</script>
 </head>
 <body>
 <header class="top">
@@ -1016,10 +1029,22 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
         <aside class="steps" aria-label="Det du eier">
           <div class="step">
             <div class="step-head"><h2>Hent fra filer</h2></div>
-            <p class="hint">Har du Nordnet? Logg inn på en PC, åpne oversikten over transaksjonene dine, velg hele perioden fra du startet, og last den ned som CSV-fil. Siden finner ut hva du eier, hva det er verdt, og hva du har tjent eller tapt.</p>
-            <p class="hint">Annen bank, eller er du på mobilen? Skriv inn det du eier under «Det du eier i dag» i stedet.</p>
+            <p class="hint">Har du Nordnet? Last ned transaksjonene dine som CSV-fil (eller PDF), og velg filen her. Siden finner ut hva du eier, hva det er verdt, og hva du har tjent eller tapt.</p>
+            <details class="more bruk" id="imp-hjelp">
+              <summary>Slik henter du filen fra Nordnet</summary>
+              <ol class="steg">
+                <li>Logg inn hos Nordnet. Det er enklest på en PC eller et nettbrett.</li>
+                <li>Åpne oversikten over transaksjonene dine. Filen Nordnet lager, heter vanligvis «transactions-and-notes-export».</li>
+                <li>Velg hele perioden fra du begynte å handle, og kontoene du vil ha med.</li>
+                <li>Last ned som <b>CSV</b>. Får du bare valgt PDF, går det også.</li>
+                <li>Trykk «Velg filer» her og velg filen. På iPhone ligger den vanligvis i Filer-appen under «Nedlastinger», og på Android i appen Filer under «Nedlastinger».</li>
+              </ol>
+              <p><b>Hvorfor CSV er best:</b> en CSV-fil er en ren tabell med én linje per hendelse. Siden leser den på et øyeblikk og får med alt: kjøp, salg, innskudd, utbytte og saldoen på kontoen.</p>
+              <p><b>PDF går, men tar lenger tid:</b> i PDF-en har hver hendelse sin egen side. Nettsiden laster først sin egen PDF-leser (rundt 2 MB, fra samme nettsted) og leser så side for side, så det tar noen sekunder for lange filer. Filen din sendes ikke noe sted. PDF-en viser ikke saldoen, så nettsiden regner den ut, og du bør sjekke den mot banken. Sider som ikke er handler, innskudd eller kostnader, hoppes over, og da står det hvilke.</p>
+            </details>
+            <p class="hint">Annen bank, eller har du ikke filen? Skriv inn det du eier under «Det du eier i dag» i stedet.</p>
             <p class="hint">Har du flere kontoer? Legg til opptil 20 filer. Siden regner dem sammen, og samme handel telles bare én gang.</p>
-            <input type="file" id="imp-fil" class="vh" multiple accept=".csv,.tsv,.txt,text/csv,text/plain" tabindex="-1" aria-hidden="true">
+            <input type="file" id="imp-fil" class="vh" multiple accept=".csv,.tsv,.txt,.pdf,text/csv,text/plain,application/pdf" tabindex="-1" aria-hidden="true">
             <button type="button" class="btn-2" id="imp-velg">Velg filer</button>
             <p class="feil" id="imp-err" role="alert" hidden></p>
             <p class="hint">Filene leses bare i nettleseren din. De sendes ikke noe sted.</p>
@@ -1036,15 +1061,17 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             <button type="button" class="btn-2" id="hold-add" aria-expanded="false" aria-controls="hold-velg">+ Velg fond og aksjer</button>
             <div class="velg" id="hold-velg" hidden>
               <label class="lbl" for="hold-sok">Huk av alt du eier</label>
-              <input id="hold-sok" type="search" autocomplete="off" placeholder="Søk etter navn">
+              <input id="hold-sok" type="search" autocomplete="off" placeholder="Søk, for eksempel Equinor eller Nordea Global">
+              <div class="fond-forslag" id="hold-fond" role="status" hidden></div>
               <div class="velg-liste" id="hold-liste" role="group" aria-label="Fond og aksjer"></div>
-              <p class="hint" id="hold-ingen" hidden>Ingen treff. Velg «Annen aksje på Oslo Børs» hvis aksjen din mangler.</p>
+              <p class="hint" id="hold-ingen" hidden>Ingen treff. Er det en aksje på Oslo Børs, velg «Annen aksje på Oslo Børs». Er det et fond, skriv gjerne «fond» etter navnet.</p>
               <div class="row-btns"><button type="button" class="btn" id="hold-velg-ok" disabled>Legg til</button><button type="button" class="btn-2" id="hold-velg-lukk">Lukk</button></div>
             </div>
             <div class="row-btns">
               <button type="button" class="link-btn" id="hold-clear">Tøm alt</button>
             </div>
             <p class="hold-kort" id="hold-kort" hidden></p>
+            <p class="hint">Har du fond i Nordea, DNB, KLP eller en annen bank? Trykk «+ Velg fond og aksjer» og skriv navnet på fondet. Da foreslår siden typen fondet ligner mest på.</p>
             <p class="hint">Finner du ikke aksjen din? Velg «Annen aksje på Oslo Børs». Da regnes den som det norske markedet. Én enkelt aksje svinger vanligvis mer.</p>
           </div>
           <div class="step"><div class="privacy" id="privacy-sjekk"></div></div>

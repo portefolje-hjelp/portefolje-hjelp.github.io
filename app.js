@@ -906,7 +906,8 @@ function renderHoldInputs() {
   $("#hold-rows").innerHTML = H.rows.map((r, i) =>
     '<div class="hold-row"><label class="vh" for="hold-id-' + i + '">Fond eller aksje ' + (i + 1) + '</label><select id="hold-id-' + i + '" data-i="' + i + '">' + holdOptions(r.id) + "</select>" +
     '<label class="vh" for="hold-kr-' + i + '">Beløp</label><div class="money"><input id="hold-kr-' + i + '" data-i="' + i + '" inputmode="numeric" autocomplete="off" value="' + tom(r.kr) + '"><span>kr</span></div>' +
-    '<button type="button" class="x-btn" data-del="' + i + '" aria-label="Fjern rad ' + (i + 1) + '">×</button></div>').join("");
+    '<button type="button" class="x-btn" data-del="' + i + '" aria-label="Fjern rad ' + (i + 1) + '">×</button>' +
+    (r.fond && r.fond.length ? '<small class="hold-fond-navn">' + esc(r.fond.join(", ").replace(/, ([^,]*)$/, " og $1")) + (r.fond.length > 1 ? ". Skriv summen av dem." : ".") + "</small>" : "") + "</div>").join("");
 }
 // Velgeren: huk av flere på én gang, og skriv beløpene etterpå
 const velg = new Set();
@@ -915,13 +916,33 @@ function renderVelger() {
   for (const a of assetsOf("aksje")) (sek[a.sektor] = sek[a.sektor] || []).push(a);
   for (const s of Object.keys(sek).sort((x, y) => x.localeCompare(y, "nb"))) grupper.push([s, sek[s].sort((x, y) => x.navn.localeCompare(y.navn, "nb"))]);
   grupper.push(["Annet", [D.A.get("ANNEN")]]);
+  const harNavn = new Set(H.rows.flatMap(x => x.fond || []));
+  const fondGr = '<section class="fond-gr"><h3>Fond fra banker og fondshus</h3>' + FOND_LISTE.map((f, i) => '<label data-sok="' + esc((f.navn + " fond").toLowerCase()) + '"><input type="checkbox" value="F:' + i + '"' + (harNavn.has(f.navn) ? " checked disabled" : velg.has("F:" + i) ? " checked" : "") + "><span>" + esc(f.navn) + "</span><small>" + (harNavn.has(f.navn) ? "Lagt inn" : (f.omtr ? "omtrent som " : "regnes som ") + esc(nm(f.id))) + "</small></label>").join("") + "</section>";
   $("#hold-liste").innerHTML = grupper.filter(g => g[1].length).map(g => "<section><h3>" + esc(g[0]) + "</h3>" + g[1].map(a => '<label data-sok="' + esc((a.navn + " " + a.id + " " + g[0]).toLowerCase()) + '"><input type="checkbox" value="' + a.id + '"' + (har.has(a.id) ? " checked disabled" : velg.has(a.id) ? " checked" : "") + "><span>" + esc(a.navn) + "</span>" + (har.has(a.id) ? "<small>Lagt inn</small>" : a.t === "aksje" && !a.syntetisk ? "<small>" + a.id + "</small>" : "") + "</label>").join("") + "</section>").join("");
-  velgerSok(); velgerKnapp();
+  const s2 = $("#hold-liste").children[1]; (s2 || $("#hold-liste")).insertAdjacentHTML(s2 ? "afterend" : "beforeend", fondGr); velgerSok();   // rett etter indeks- og rentefondene velgerKnapp();
 }
 function velgerSok() {
-  const s = $("#hold-sok").value.trim().toLowerCase(); let n = 0;
-  document.querySelectorAll("#hold-liste section").forEach(g => { let m = 0; g.querySelectorAll("label").forEach(l => { l.hidden = !!s && !l.dataset.sok.includes(s); if (!l.hidden) m++; }); g.hidden = !m; n += m; });
-  $("#hold-ingen").hidden = n > 0;
+  const s = $("#hold-sok").value.trim().toLowerCase(), ord = s.split(/\s+/).filter(Boolean).map(w => w === "index" ? "indeks" : w === "fund" || w === "fondet" ? "fond" : w); let n = 0, nf = 0;
+  document.querySelectorAll("#hold-liste section").forEach(g => { let m = 0; g.querySelectorAll("label").forEach(l => { l.hidden = !!s && !ord.every(w => l.dataset.sok.includes(w)); if (!l.hidden) m++; }); g.hidden = !m; n += m; if (g.classList.contains("fond-gr") && s) nf = m; });
+  const f = nf ? "" : fondForslag($("#hold-sok").value); $("#hold-fond").innerHTML = f; $("#hold-fond").hidden = !f;
+  $("#hold-ingen").hidden = n > 0 || !!f;
+}
+// Vanlige fond i Norge, med typen siden regner dem som. «~» betyr at fondet bare ligner (for eksempel Europa, Norden, bransjer). Siden har bare kurser for typene.
+const FOND_LISTE = "Nordea Avkastning|N;Nordea Kapital|N;Nordea Vekst|N;Nordea Norge Verdi|N;Nordea Norwegian Stars|N;Nordea Stabile Aksjer Global|G;Nordea Global Climate|G~;Nordea Likviditet|R;Nordea Obligasjon|R;DNB Global Indeks|G;DNB Norge Indeks|N;DNB USA Indeks|U;DNB Norge|N;DNB Navigator|N;DNB Global|G;DNB Teknologi|G~;DNB Global Emerging Markets|G~;DNB Health Care|G~;DNB Miljøinvest|G~;DNB Grønt Norden|G~;DNB Likviditet|R;DNB Obligasjon|R;KLP AksjeGlobal Indeks|G;KLP AksjeVerden Indeks|G;KLP AksjeGlobal Flerfaktor|G;KLP AksjeUSA Indeks|U;KLP AksjeNorge Indeks|N;KLP AksjeNorge|N;KLP AksjeEuropa Indeks|G~;KLP AksjeNorden Indeks|G~;KLP AksjeFremvoksende Markeder Indeks|G~;KLP Pengemarked|R;KLP Obligasjon 1 år|R;Storebrand Global Indeks|G;Storebrand Indeks - Alle Markeder|G;Storebrand Global Multifactor|G;Storebrand Global Solutions|G~;Storebrand Indeks - Norge|N;Storebrand Norge|N;Storebrand Vekst|N;Storebrand Verdi|N;Storebrand Fornybar Energi|G~;Storebrand Likviditet|R;Storebrand Obligasjon|R;Nordnet Indeksfond Global|G;Nordnet Indeksfond Norge|N;Nordnet Indeksfond USA|U;Nordnet Indeksfond Emerging Markets|G~;Nordnet Indeksfond Teknologi|G~;ODIN Global|G;ODIN Bærekraft|G;ODIN Norge|N;ODIN Norden|G~;ODIN Europa|G~;ODIN Eiendom|G~;ODIN Rente|R;ODIN Kreditt|R;Holberg Global|G;Holberg Norge|N;Holberg Norden|G~;Holberg Rurik|G~;Holberg Likviditet|R;Holberg Kreditt|R;Skagen Global|G;Skagen Focus|G;Skagen Kon-Tiki|G~;Skagen Vekst|G~;Skagen m2|G~;Skagen Tellus|R;Skagen Avkastning|R;Skagen Høyrente|R;Alfred Berg Gambak|N;Alfred Berg Aktiv|N;Alfred Berg Indeks|N;Delphi Global|G;Delphi Norge|N;Delphi Nordic|G~;Delphi Europe|G~;Eika Global|G;Eika Norge|N;Eika Spar|N;Eika Egenkapitalbevis|N;Eika Norden|G~;Eika Likviditet|R;Eika Kreditt|R;Eika Obligasjon|R;SpareBank 1 Indeks Global|G;SpareBank 1 Norge Verdi|N;SpareBank 1 Utbytte|N;SpareBank 1 Likviditet|R;SpareBank 1 Obligasjon|R;Danske Invest Norge Vekst|N;Danske Invest Global Indeks|G;Danske Invest Norsk Likviditet|R;Danske Invest Norsk Obligasjon|R;Handelsbanken Global Indeks Criteria|G;Handelsbanken USA Indeks Criteria|U;Handelsbanken Norden Indeks Criteria|G~;Handelsbanken Norge|N;Pareto Aksje Norge|N;Pareto Investment Fund|N;Pareto Global|G;Pareto Nordic Corporate Bond|R;Pareto Høyrente|R;First Generator|N;Fondsfinans Norge|N;Fondsfinans Global Helse|G~;Fondsfinans Kreditt|R;Landkreditt Utbytte|N;Landkreditt Extra|R;Landkreditt Høyrente|R;C WorldWide Globale Aksjer|G;Vanguard FTSE All-World (ETF)|G;iShares Core MSCI World (ETF)|G;Xtrackers MSCI World (ETF)|G;iShares Core S&P 500 (ETF)|U;SPDR S&P 500 (ETF)|U;Vanguard S&P 500 (ETF)|U".split(";").map(x => { const [navn, t] = x.split("|"); return { navn, id: { G: "GLOBAL", N: "NORGE", U: "USA", R: "RENTE" }[t[0]], omtr: t[1] === "~" }; }), FOND_SETT = new Set(FOND_LISTE.map(f => f.navn));
+// Fond fra banker (Nordea, DNB, KLP …) som ikke står i listen. Ser søket ut som et fond, foreslår siden typen det ligner mest på.
+const FOND_TYPER = [["GLOBAL", "Globale aksjer (hele verden)"], ["NORGE", "Norske aksjer"], ["USA", "Amerikanske aksjer"], ["RENTE", "Renter, obligasjoner, pengemarked eller likviditet"]];
+function fondForslag(sok) {
+  const t = String(sok).trim(); if (t.length < 3) return "";
+  const f = finnPapir(t, "", ""); if (!f.fond) return "";
+  const knapp = (id, tekst) => '<button type="button" class="btn-2 fond-velg" data-fond="' + id + '">' + esc(tekst || nm(id)) + "</button>";
+  const forklar = "Siden har ikke hvert enkelt fond med navn. Den regner fond etter hva de eier, med et bredt indeksfond som ligner.";
+  if (f.id && D.A.has(f.id)) return "<p>" + forklar + " «" + esc(t) + "» ligner mest på <b>" + esc(nm(f.id)) + "</b>.</p>" + knapp(f.id, "Velg " + nm(f.id)) + '<p class="hint">Stemmer ikke typen? Velg en annen under.</p>' + '<div class="fond-typer">' + FOND_TYPER.filter(x => x[0] !== f.id).map(x => knapp(x[0], x[1])).join("") + "</div>";
+  return "<p>" + forklar + (f.kombi ? " «" + esc(t) + "» ser ut som et kombinasjonsfond med både aksjer og renter. Del beløpet: aksjedelen på <b>Globalt indeksfond</b> og resten på <b>Rentefond</b>. Hvor mye som er aksjer, står i nettbanken." : " Se i nettbanken hva fondet ditt eier, og trykk på den typen som passer:") + '</p><div class="fond-typer">' + FOND_TYPER.map(x => knapp(x[0], x[1])).join("") + "</div>";
+}
+function fondNavn(ny, r) { const l = Array.isArray(r.fond) ? [...new Set(r.fond.filter(n => typeof n === "string" && FOND_SETT.has(n)))].slice(0, 30) : []; if (l.length) ny.fond = l; return ny; }
+function fondVelg(id) {
+  if (!D.A.has(id)) return; if (H.rows.some(x => x.id === id)) { velgerApne(false); const i = H.rows.findIndex(x => x.id === id), e = $("#hold-kr-" + i); if (e) e.focus(); return; }
+  velg.clear(); velg.add(id); const e = document.querySelector('#hold-liste input[value="' + id + '"]'); if (e) e.checked = true; velgerLeggTil();
 }
 function velgerKnapp() { const b = $("#hold-velg-ok"); b.disabled = !velg.size; b.textContent = velg.size ? "Legg til " + velg.size + (velg.size === 1 ? " valgt" : " valgte") : "Legg til"; }
 function velgerApne(apen) {
@@ -929,9 +950,15 @@ function velgerApne(apen) {
   if (apen) { renderVelger(); $("#hold-liste").scrollTop = 0; $("#hold-sok").focus(); }
 }
 function velgerLeggTil() {
-  if (!velg.size) return; const nye = [...document.querySelectorAll("#hold-liste input:checked:not(:disabled)")].map(e => e.value).filter(id => !H.rows.some(x => x.id === id));
+  if (!velg.size) return; const valgt = [...document.querySelectorAll("#hold-liste input:checked:not(:disabled)")].map(e => e.value);
+  const nye = valgt.filter(v => !v.startsWith("F:")).filter(id => !H.rows.some(x => x.id === id));
   H.rows = H.rows.filter(x => x.id || x.kr > 0); const i = H.rows.length; for (const id of nye) H.rows.push({ id, kr: 0 });
-  velgerApne(false); renderHoldInputs(); schedule(); const f = $("#hold-kr-" + i); if (f) f.focus();
+  let forst = nye.length ? i : -1;
+  for (const v of valgt.filter(v => v.startsWith("F:"))) {
+    const f = FOND_LISTE[+v.slice(2)]; if (!f) continue; let j = H.rows.findIndex(x => x.id === f.id); if (j < 0) { H.rows.push({ id: f.id, kr: 0 }); j = H.rows.length - 1; }
+    const r = H.rows[j]; r.fond = (r.fond || []).filter(n => n !== f.navn).concat(f.navn); if (forst < 0) forst = j;
+  }
+  velgerApne(false); renderHoldInputs(); schedule(); const f = $("#hold-kr-" + Math.max(0, forst)); if (f) f.focus();
 }
 // Sier fra der tallene ikke kommer fra egne kurser. Se «rx» i motor.js.
 function kursNote(ids, f) {
@@ -1251,13 +1278,14 @@ function finnPapir(navn, kode, tegn) {
   const n = navnNorm(navn); for (const a of D.A.values()) if (a.t === "aksje" && !a.syntetisk && navnNorm(a.navn) === n) return { id: a.id, fond: false };
   if (Object.prototype.hasOwnProperty.call(NAVN_ELLERS, n) && NAVN_ELLERS[n]) return { id: NAVN_ELLERS[n], fond: false };
   const s = " " + String(navn).toLowerCase() + " ", ord = /fond|fund\b|indeks|index|\betf\b|ucits|msci|s&p|\bnok\b|\bacc\b/.test(s);
-  const firma = /\b(asa|abp|oyj|plc|ltd|corp|inc)\b|\bbank\b/.test(s), hus = !firma && /^ (odin|holberg|alfred berg|klp|skagen|delphi|eika|fondsfinans|arctic|landkreditt|danske invest|handelsbanken|kron|fidelity|blackrock|nordea|dnb) /.test(s);
+  const firma = /\b(asa|abp|oyj|plc|ltd|corp|inc)\b|\bbank\b/.test(s), hus = !firma && /^ (odin|holberg|alfred berg|klp|skagen|delphi|eika|fondsfinans|arctic|landkreditt|danske invest|handelsbanken|kron|fidelity|blackrock|nordea|dnb|storebrand|sbanken|pareto|first|nordnet|sparebank 1|c worldwide|carnegie|east capital|vanguard|ishares|xtrackers|spdr|amundi) /.test(s);
   if (!(tegn === "fond" || ord || (hus && tegn !== "aksje"))) return { id: "", fond: false };
+  if (/kombinasjon|\bkombi\b|balansert|balanced|stable return|stabil avkastning|aksjer og renter|\b(forsiktig|moderat|offensiv)\b/.test(s)) return { id: "", fond: true, kombi: true };   // både aksjer og renter: ingen egen type
   if (/rente|obligasjon|likviditet|pengemarked|\bbond|kreditt|high yield/.test(s.replace(/landkreditt/g, "")) || /landkreditt extra/.test(s)) return { id: "RENTE", fond: true };
   if (/teknologi|technology|helse|health|energi|energy|eiendom|property|småselskap|small cap|fremvoksende|vekstmarked|emerging|europa|europe|norden|nordic|sverige|asia|japan|kina|china|india/.test(s)) return { id: "", fond: true };
   if (/global|world|verden|acwi/.test(s)) return { id: /hedg|valutasikr|sikret/.test(s) ? "GLOBAL_H" : "GLOBAL", fond: true };
   if (/\busa\b|s&p|nordamerika|north america|\bus\b/.test(s)) return { id: "USA", fond: true };
-  if (/norge|norway|norsk|obx|oslo|gambak/.test(s)) return { id: "NORGE", fond: true };
+  if (/norge|norway|norsk|norwegian|obx|oslo|gambak/.test(s) || /^ nordea (avkastning|kapital|vekst) /.test(s)) return { id: "NORGE", fond: true };
   return { id: "", fond: true };
 }
 // Stemmer prisen i filen med kursen siden har for samme dag? Da er det trolig riktig aksje.
@@ -1298,7 +1326,7 @@ function lesStrom(T, c, saldo, kort) {
     sum.set(k, (sum.get(k) || 0) + b);
     if (papir) { if (/UTBYTTE/.test(ty) && !/REINVEST/.test(ty)) utbytte += b; continue; }
     if (/INNSKUDD|INNBETAL|UTBETAL|UTTAK|OVERF|TRUSTLY|VIPPS/.test(ty)) perDag.set(dag, (perDag.get(dag) || 0) + b);
-    else if (!/AVG|GEBYR|RENTE|SKATT|KURTASJE/.test(ty)) return nei("Filen har en type transaksjon siden ikke kjenner: «" + c(r, "type") + "».");
+    else if (!/AVG|GEBYR|RENTE|SKATT|KURTASJE|FORSIKRING|KOSTNAD|HONORAR/.test(ty)) return nei("Filen har en type transaksjon siden ikke kjenner: «" + c(r, "type") + "».");
   }
   for (const [k, s] of saldo) if (Math.abs((sum.get(k) || 0) - s) > 1) return nei("Beløpene i filen blir ikke det samme som saldoen. Noe mangler, så resultatet ville blitt feil.");
   // Flytting mellom egne kontoer går opp i null når begge kontoene er med
@@ -1585,6 +1613,63 @@ const IMP_MAKS = 20;
 let impFiler = [];   // filene som er åpne nå. Ligger bare i minnet til du trykker «Bruk disse» eller «Avbryt».
 // Velger du filer to ganger raskt, leses de etter tur. Lukker du kortet imens, droppes resten.
 let impKo = Promise.resolve(), impVent = 0, impObs = [];
+
+/* ---------- PDF fra Nordnet ----------
+   PDF-en har én side per hendelse: sluttsedler (kjøp og salg) og kontohendelser (innskudd, premie, kostnader, utbytte …).
+   Hver side gjøres om til én linje i samme format som CSV-filen, og så leses den akkurat som en CSV.
+   pdf.js (Mozilla, i mappen pdfjs/) hentes først når noen velger en PDF, så siden ellers ikke blir tyngre. */
+const PDF_MAKS = 30e6, PDF_SIDER = 3000;
+let pdfjsLast = null;
+function pdfjs() {
+  if (!pdfjsLast) {
+    pdfjsLast = import(new URL("pdfjs/pdf.min.js", document.baseURI).href).then(m => { m.GlobalWorkerOptions.workerSrc = new URL("pdfjs/pdf.worker.min.js", document.baseURI).href; return m; });
+    pdfjsLast.catch(() => { pdfjsLast = null; });
+  }
+  return pdfjsLast;
+}
+const PDF_ANT = "\\d+(?: \\d{3})*(?:,\\d+)?", PDF_PRIS = "\\d+(?: \\d{3})*,\\d+";   // antall kan stå uten mellomrom (12500); prisen har alltid desimaler
+// Én side → én linje (eller null hvis siden ikke er en hendelse siden kjenner igjen)
+function pdfSide(t) {
+  t = String(t).replace(/[\u00a0\u202f\t]/g, " ");
+  const dag = navn => { const m = new RegExp(navn + ":\\s*(\\d{2})\\.(\\d{2})\\.(\\d{4})").exec(t); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
+  const konto = (/Portef(?:ø|o)lje:\s*(\d+)/.exec(t) || [])[1] || "", rens = x => String(x).replace(/[;"\r\n]/g, " ").replace(/\s+/g, " ").trim();
+  if (/SLUTTSEDDEL/.test(t)) {
+    const kj = /har vi kj(?:ø|o)pt/i.test(t), so = /har vi solgt/i.test(t); if (kj === so) return null;
+    const p = /\(?ISIN\s+([A-Z]{2}[A-Z0-9]{9}\d)\)?\s*-\s*([^\n]+)/.exec(t);   // «ISIN NO… - Navn» eller «KODE (ISIN NO…) - Navn»
+    const a = new RegExp("Antall\\s+Pris\\s+Valuta\\s+Marked\\s+Tid(?:\\s+Handelstype)?\\s+(" + PDF_ANT + ")\\s+(" + PDF_PRIS + ")\\s+([A-Z]{3})").exec(t);
+    const sum = /(?:Å betale|Til gode)\s*\(NOK\)\s*(\d{1,3}(?: \d{3})*,\d+)/.exec(t) || /(?:Å betale|Til gode)\s*\([A-Z]{3}\)\s*(\d{1,3}(?: \d{3})*,\d+)/.exec(t);
+    const d = dag("Handelsdag") || dag("Oppgjørsdag"); if (!p || !a || !sum || !d) return null;
+    // Handler i utenlandsk valuta (for eksempel USD): prisen regnes om til kroner med valutakursen på sluttseddelen. Beløpet står alltid i NOK.
+    let kurs = a[2]; if (a[3] !== "NOK") { const v = new RegExp("Valutakurs\\s+" + a[3] + "\\s*/\\s*NOK\\s+(\\d+(?:,\\d+)?)").exec(t), x = v ? filTall(a[2]) * filTall(v[1]) : NaN; kurs = x > 0 ? String(Math.round(x * 1e4) / 1e4).replace(".", ",") : ""; }
+    return { dato: d, konto, type: kj ? "KJØPT" : "SALG", navn: rens(p[2]), isin: p[1], antall: a[1], kurs, belop: (kj ? "-" : "") + sum[1], valuta: "NOK" };
+  }
+  const h = /([A-ZÆØÅ][A-ZÆØÅ\- ]{2,40}?)\s+Utskriftsdato/.exec(t), b = /Beløp:\s*(-?\s*\d{1,3}(?: \d{3})*,\d+)\s*([A-Z]{3})/.exec(t);
+  const d = dag("Bokføringsdag") || dag("Handelsdag"); if (!h || !b || !d) return null;
+  const ty = rens(h[1]); return { dato: d, konto, type: /PREMIE|INNBETAL|INNSKUDD/.test(ty) ? "INNSKUDD" : ty, navn: "", isin: "", antall: "", kurs: "", belop: b[1].replace(/\s/g, ""), valuta: b[2] };
+}
+// Hele PDF-en → CSV-tekst i Nordnet-format. vis(n, av) viser hvor langt den har kommet.
+async function pdfTilCsv(buf, vis) {
+  const m = await pdfjs(), last = m.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, stopAtErrors: false });
+  try {
+    const doc = await last.promise;
+    if (doc.numPages > PDF_SIDER) throw new Error("sider");
+    const rader = [], ukjent = []; let forsikring = false;
+    for (let n = 1; n <= doc.numPages; n++) {
+      const side = await doc.getPage(n), c = await side.getTextContent(), t = c.items.map(i => i.str + (i.hasEOL ? "\n" : " ")).join(""); side.cleanup();
+      if (/livsforsikring|PREMIEINNBETALING|FORSIKRINGSKOSTNAD/i.test(t)) forsikring = true;
+      const r = pdfSide(t); if (r) rader.push(r); else ukjent.push(n);
+      if (vis && (n % 10 === 0 || n === doc.numPages)) { vis(n, doc.numPages); await new Promise(r => setTimeout(r, 0)); }
+    }
+    const fx = v => /[;"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    // Saldoen står ikke i PDF-en. Den regnes ut dag for dag per konto. Blir den under null, starter PDF-en for sent, og da brukes den ikke.
+    rader.forEach((r, i) => { r.i = i; }); rader.sort((a, b) => a.dato.localeCompare(b.dato) || (filTall(b.belop) > 0) - (filTall(a.belop) > 0) || a.i - b.i);
+    const sum = new Map(); let ok = rader.every(r => r.valuta === "NOK");
+    for (const r of rader) { const v = Math.round(((sum.get(r.konto) || 0) + (filTall(r.belop) || 0)) * 100) / 100; sum.set(r.konto, v); r.saldo = v; if (v < -1) ok = false; }
+    const saldo = ok ? [...sum.values()].reduce((a, b) => a + b, 0) : null;
+    const csv = ["Bokføringsdag;Portefølje;Transaksjonstype;Verdipapir;ISIN;Antall;Kurs;Beløp;Valuta;Totalt antall;Saldo"].concat(rader.map(r => [r.dato, r.konto, r.type, r.navn, r.isin, r.antall, r.kurs, r.belop, r.valuta, "", ok ? String(r.saldo).replace(".", ",") : ""].map(fx).join(";"))).join("\n");
+    return { csv, sider: doc.numPages, lest: rader.length, ukjent, forsikring, saldo };
+  } finally { last.destroy(); }
+}
 function impLes(valgte) {
   const nr = impNr; if (!impVent || impObs.nr !== nr) { impObs = []; impObs.nr = nr; impFeil(""); } if (!valgte.length) return;
   impVent++; impKo = impKo.then(() => nr === impNr ? impLesNå(valgte, nr, impObs) : 0).catch(() => impFeil("Filene kunne ikke leses.")).then(() => { impVent--; });
@@ -1594,13 +1679,25 @@ async function impLesNå(valgte, nr, feil) {
   for (const fil of valgte) {
     const navn = "«" + fil.name + "»";
     if (impFiler.length + nye.length >= IMP_MAKS) { feil.push("Du kan ha høyst " + IMP_MAKS + " filer. Resten er ikke med."); break; }
-    if (/\.(xlsx?|pdf|numbers)$/i.test(fil.name)) { feil.push(navn + " kan ikke leses. Velg en CSV-fil."); continue; }
-    if (fil.size > 5e6) { feil.push(navn + " er for stor. En fil kan være på høyst 5 MB."); continue; }
+    const erPdf = /\.pdf$/i.test(fil.name) || fil.type === "application/pdf";
+    if (/\.(xlsx?|numbers)$/i.test(fil.name)) { feil.push(navn + " er et regneark og kan ikke leses. Velg CSV-filen (eller PDF-en) med transaksjonene fra Nordnet."); continue; }
+    if (fil.size > (erPdf ? PDF_MAKS : 5e6)) { feil.push(navn + " er for stor. En " + (erPdf ? "PDF kan være på høyst 30 MB." : "fil kan være på høyst 5 MB.")); continue; }
     try {
-      const tekst = filTekst(await fil.arrayBuffer()); if (nr !== impNr) return;
+      let tekst, pdf = null;
+      if (erPdf) {
+        impFeil("Leser PDF-en … Det kan ta litt tid."); $("#imp-err").classList.add("info");
+        try { pdf = await pdfTilCsv(await fil.arrayBuffer(), (n, av) => { if (nr === impNr) impFeil("Leser PDF-en: side " + NF0.format(n) + " av " + NF0.format(av) + " …"); }); }
+        catch (e) { if (nr !== impNr) return; feil.push(navn + (e.message === "sider" ? " har mer enn " + NF0.format(PDF_SIDER) + " sider. Bruk CSV-filen i stedet." : e && /import|module|fetch|load/i.test(String(e.message || e)) ? " kunne ikke leses, fordi PDF-leseren ikke ble lastet. Sjekk nettet og prøv igjen, eller bruk CSV-filen." : " kunne ikke leses som PDF. Bruk CSV-filen fra Nordnet i stedet.")); continue; }
+        finally { $("#imp-err").classList.remove("info"); }
+        if (nr !== impNr) return;
+        if (!pdf.lest) { feil.push(navn + " har ingen sider siden kjenner igjen som kjøp, salg eller innskudd. Bruk CSV-filen fra Nordnet."); continue; }
+        tekst = pdf.csv;
+      } else tekst = filTekst(await fil.arrayBuffer());
+      if (nr !== impNr) return;
       if (impFiler.concat(nye).some(x => x.tekst === tekst)) { feil.push(navn + " er lagt til fra før."); continue; }
       if (impFiler.concat(nye).reduce((a, x) => a + linjer(x.tekst), linjer(tekst)) > IMP_RADER) { feil.push(navn + " er ikke lagt til. Filene har til sammen mer enn " + IMP_RADER.toLocaleString("nb-NO") + " linjer."); continue; }
-      nye.push({ navn: fil.name, tekst, data: lesFil(tekst) });
+      const data = lesFil(tekst); if (pdf) { data.pdf = true; data.forsikring = pdf.forsikring; data.saldo = pdf.saldo; data.hoppet = pdf.ukjent; data.sider = pdf.sider; } else if (/PREMIE|FORSIKRING/i.test(tekst)) data.forsikring = true;
+      nye.push({ navn: fil.name, tekst, data });
     } catch (e) { if (nr !== impNr) return; feil.push(navn + (e.message === "tom" ? " har ingen handler, aksjer eller fond." : e.message === "kolonner" ? " mangler kolonnene med navn og antall. Velg filen med transaksjoner fra Nordnet." : e.message === "rader" ? " har mer enn " + IMP_RADER.toLocaleString("nb-NO") + " linjer. Del den opp i flere filer." : e.message === "dato" ? " har datoer siden ikke kan lese. De må stå som 2024-06-03 eller 03.06.2024." : " kunne ikke leses. Velg en CSV-fil.")); }
   }
   if (nye.length) { const ok = impByggOpp(impFiler.concat(nye)); if (ok) feil.push(ok); else { $("#imp-t").focus({ preventScroll: true }); $("#imp").scrollIntoView({ block: "start" }); } }
@@ -1626,9 +1723,15 @@ function renderImp() {
   $("#imp-rader").innerHTML = gruppe("Fond", true, "Siden har bare brede indeksfond. Fondet ditt regnes som det som ligner mest, så risikoen blir omtrentlig.") + gruppe("Aksjer", false, "Aksjer siden kjenner, får siste kurs fra Oslo Børs. Prisen du handlet til, sammenlignes med kursen samme dag.") +
     (imp.kont ? '<div class="imp-rad"><label class="switch" for="imp-kont"><input type="checkbox" id="imp-kont"' + (imp.medKont ? " checked" : "") + '><b>Penger på kontoen</b></label><small>Saldoen etter siste transaksjon. Den legges inn som kontanter på investeringskontoen. Det du har skrevet om sparekontoen, beholdes.</small><span></span><b class="imp-sum">' + kr(imp.kont) + "</b></div>" : "");
   $("#imp-kort").hidden = !imp.kort;
-  $("#imp-filer").innerHTML = impFiler.map((x, i) => '<li><span>' + esc(x.navn) + "</span><small>" + (x.data.handler ? NF0.format(x.data.handler.length) + (x.data.handler.length === 1 ? " linje" : " linjer") + ", " + esc(dateNo(x.data.handler[0].dato.slice(0, 10))) + " til " + esc(dateNo(x.data.handler[x.data.handler.length - 1].dato.slice(0, 10))) : "Liste med " + x.data.liste.length + (x.data.liste.length === 1 ? " papir" : " papirer")) + '</small><button type="button" class="x-btn" data-fil="' + i + '" aria-label="Fjern filen ' + esc(x.navn) + '">×</button></li>').join("");
-  const obs = []; if (imp.dobbelt) obs.push((imp.dobbelt === 1 ? "Én linje" : NF0.format(imp.dobbelt) + " linjer") + " sto i flere filer og er bare telt én gang."); if (imp.utenKonto) obs.push("Filene sier ikke hvilken konto handlene hører til. " + (imp.utenKonto === "saldo" ? "Saldoen i den ene filen starter der den andre slutter" : "Noen linjer er like") + ", så filene er regnet som én konto. Er det to kontoer, blir tallene feil."); if (imp.toLister) obs.push("En liste over det du eier kan ikke kontrolleres mot de andre filene. Sjekk at ingenting står to ganger.");
-  $("#imp-dobbelt").textContent = obs.join(" "); $("#imp-dobbelt").hidden = !obs.length; $("#imp-mer").disabled = impFiler.length >= IMP_MAKS; impStatus();
+  $("#imp-filer").innerHTML = impFiler.map((x, i) => '<li><span>' + esc(x.navn) + "</span><small>" + (x.data.handler ? NF0.format(x.data.handler.length) + (x.data.pdf ? (x.data.handler.length === 1 ? " hendelse" : " hendelser") : x.data.handler.length === 1 ? " linje" : " linjer") + ", " + esc(dateNo(x.data.handler[0].dato.slice(0, 10))) + " til " + esc(dateNo(x.data.handler[x.data.handler.length - 1].dato.slice(0, 10))) : "Liste med " + x.data.liste.length + (x.data.liste.length === 1 ? " papir" : " papirer")) + '</small><button type="button" class="x-btn" data-fil="' + i + '" aria-label="Fjern filen ' + esc(x.navn) + '">×</button></li>').join("");
+  const obs = [];
+  for (const x of impFiler.filter(x => x.data.pdf)) {
+    const h = x.data.hoppet || [], sider = h.length === 1 ? "Side " + h[0] + " er" : "Side " + h.slice(0, 5).join(", ").replace(/, ([^,]*)$/, " og $1") + (h.length > 5 ? " med flere" : "") + " er";
+    obs.push("«" + x.navn + "» er lest fra PDF. " + (x.data.saldo != null ? "Saldoen står ikke i PDF-en, så siden har regnet den ut fra innskudd, kjøp, salg og kostnader. Stemmer den ikke med det banken viser, fjern krysset ved «Penger på kontoen»." : "Saldoen står ikke i PDF-en, og den kan ikke regnes ut fordi PDF-en ikke starter fra begynnelsen. Har du penger stående på kontoen, skriv dem inn under «Det du eier i dag».") + (h.length ? " " + sider + " hoppet over, fordi de ikke er handler, innskudd eller kostnader." : ""));
+  }
+  for (const x of impFiler.filter(x => x.data.forsikring)) obs.push("«" + x.navn + "» ser ut som en pensjons- eller forsikringskonto (med innbetalinger til pensjon). Risikotallet gjelder likt, men pengene er ofte bundet til pensjonsalder, og skatten i regneeksemplene er regnet som for aksjesparekonto. Den stemmer ikke for denne kontoen.");
+  if (imp.dobbelt) obs.push((imp.dobbelt === 1 ? "Én linje" : NF0.format(imp.dobbelt) + " linjer") + " sto i flere filer og er bare telt én gang."); if (imp.utenKonto) obs.push("Filene sier ikke hvilken konto handlene hører til. " + (imp.utenKonto === "saldo" ? "Saldoen i den ene filen starter der den andre slutter" : "Noen linjer er like") + ", så filene er regnet som én konto. Er det to kontoer, blir tallene feil."); if (imp.toLister) obs.push("En liste over det du eier kan ikke kontrolleres mot de andre filene. Sjekk at ingenting står to ganger.");
+  $("#imp-dobbelt").textContent = obs.join("\n\n"); $("#imp-dobbelt").hidden = !obs.length; $("#imp-mer").disabled = impFiler.length >= IMP_MAKS; impStatus();
 }
 function impStatus() {
   if (!imp) return; const med = imp.rader.filter(x => x.med), mangl = med.filter(x => !D.A.has(x.id) || !(x.kr > 0)).length, sum = med.reduce((a, x) => a + x.kr, 0) + (imp.medKont ? imp.kont : 0);
@@ -2269,7 +2372,7 @@ function bind() {
   $("#hold-kont").addEventListener("click", e => { if (e.target.id === "hold-kont-x") { H.kont = 0; renderHoldInputs(); schedule(); } });
   $("#hold-rows").addEventListener("input", e => { const i = e.target.dataset.i; if (i == null || e.target.tagName !== "INPUT") return; H.rows[+i].kr = parseKr(e.target.value); scheduleSoon(); });
   $("#hold-rows").addEventListener("change", e => { const i = e.target.dataset.i; if (i == null || e.target.tagName !== "SELECT") return; H.rows[+i].id = e.target.value; if (!$("#hold-velg").hidden) { velg.delete(e.target.value); renderVelger(); } schedule(); });
-  $("#hold-rows").addEventListener("focusout", e => { const i = e.target.dataset.i; if (i != null && e.target.tagName === "INPUT") e.target.value = tom(H.rows[+i].kr); });
+  $("#hold-rows").addEventListener("focusout", e => { const i = e.target.dataset.i; if (i != null && e.target.tagName === "INPUT" && H.rows[+i]) e.target.value = tom(H.rows[+i].kr); });
   $("#hold-rows").addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return; H.rows.splice(+b.dataset.del, 1); H.example = false; renderHoldInputs(); schedule(); });
   for (const id of ["#imp-velg", "#imp-mer"]) $(id).addEventListener("click", () => { $("#imp-fil").value = ""; $("#imp-fil").click(); });
   $("#imp-filer").addEventListener("click", e => { const b = e.target.closest("[data-fil]"); if (!b) return; const f = impByggOpp(impFiler.filter((x, i) => i !== +b.dataset.fil)); impFeil(f); (imp ? $("#imp-mer") : $("#imp-velg")).focus(); });
@@ -2280,6 +2383,7 @@ function bind() {
   $("#imp-rader").addEventListener("change", e => { if (!imp) return; const d = e.target.dataset; if (d.med != null) imp.rader[+d.med].med = e.target.checked; else if (d.valg != null) { const x = imp.rader[+d.valg]; x.id = e.target.value; x.gjett = false; x.egen2 = D.A.has(x.id); x.sjekk = prisSjekk(x); if (x.egen2) x.fond = D.A.get(x.id).t !== "aksje"; if (!x.egen) { impVerdi(x); } renderImp(); { const n = +d.valg, s = $('#imp-rader [data-valg="' + n + '"]'); if (s) s.focus(); } } else if (e.target.id === "imp-kont") imp.medKont = e.target.checked; impStatus(); });
   $("#hold-add").addEventListener("click", () => velgerApne($("#hold-velg").hidden));
   $("#hold-sok").addEventListener("input", velgerSok);
+  $("#hold-fond").addEventListener("click", e => { const b = e.target.closest("[data-fond]"); if (b) fondVelg(b.dataset.fond); });
   $("#hold-liste").addEventListener("change", e => { if (e.target.checked) velg.add(e.target.value); else velg.delete(e.target.value); velgerKnapp(); });
   $("#hold-velg-ok").addEventListener("click", velgerLeggTil);
   $("#hold-velg-lukk").addEventListener("click", () => { velgerApne(false); $("#hold-add").focus(); });
@@ -2471,7 +2575,7 @@ function sanitize() {
   if (gml) { if (!S.adv || S.riskMode !== "mu" || !(S.targetMu > 0)) S.targetMu = muForProfile(S.profile); S.muSet = true; }
   if (S.muSet && (!S.adv || S.riskMode === "mu") && !(S.targetMu > 0)) S.muSet = false;
   S.laget = S.laget === "gml" ? planKlar() : S.laget === true;   // planer lagret før «Lag plan»-knappen vises med en gang
-  if (!Array.isArray(H.rows)) H.rows = []; H.rows = H.rows.filter(r => r && (r.id === "" || D.A.has(r.id))).map(r => ({ id: r.id, kr: Math.max(0, +r.kr || 0) })); H.cash = Math.max(0, +H.cash || 0); H.kont = Math.max(0, +H.kont || 0); H.kilde = H.kilde === "konto" ? "konto" : "ny"; H.flytt = H.flytt == null || !isFinite(+H.flytt) ? null : Math.max(0, +H.flytt); H.mnd = H.mnd == null || !isFinite(+H.mnd) ? null : Math.max(0, +H.mnd); H.risiko = [1, 2, 3, 4, 5, 6, 7].includes(H.risiko) ? H.risiko : null;
+  if (!Array.isArray(H.rows)) H.rows = []; H.rows = H.rows.filter(r => r && (r.id === "" || D.A.has(r.id))).map(r => fondNavn({ id: r.id, kr: Math.max(0, +r.kr || 0) }, r)); H.cash = Math.max(0, +H.cash || 0); H.kont = Math.max(0, +H.kont || 0); H.kilde = H.kilde === "konto" ? "konto" : "ny"; H.flytt = H.flytt == null || !isFinite(+H.flytt) ? null : Math.max(0, +H.flytt); H.mnd = H.mnd == null || !isFinite(+H.mnd) ? null : Math.max(0, +H.mnd); H.risiko = [1, 2, 3, 4, 5, 6, 7].includes(H.risiko) ? H.risiko : null;
   // Lekepenger
   L.mode = "maskin"; L.idag = null;   // «Fra i dag» er flyttet til Min portefølje
   L.amount = clamp(+L.amount || 0, 0, 1e9);
@@ -2503,7 +2607,7 @@ function grunnRens() {
   S.profile = clamp(Math.round(S.profile), 1, 5); S.years = clamp(Math.round(S.years), 0, 40);
   for (const [k, ok] of [["mode", ["fast", "maal"]], ["safe", ["spare", "halv", "rente"]], ["method", ["erc", "mv", "ew"]], ["riskMode", ["fall", "vol", "mu"]], ["sim", ["boot", "norm"]], ["histYears", [3, 5, 10]], ["goalConf", [0, 0.5, 0.75, 0.9]]]) if (!ok.includes(S[k])) S[k] = DEFAULTS[k];
   for (const k of Object.keys(EMPTY_HOLD)) { const d = EMPTY_HOLD[k], v = H[k]; if (typeof d === "number") H[k] = isFinite(tall(v)) ? tall(v) : d; else if (Array.isArray(d) ? !Array.isArray(v) : typeof d === "boolean" ? typeof v !== "boolean" : typeof d === "string" ? typeof v !== "string" : !(v == null || typeof v === "number")) H[k] = copy(d); }
-  H.rows = H.rows.filter(obj).map(r => ({ id: typeof r.id === "string" ? r.id : "", kr: isFinite(tall(r.kr)) ? tall(r.kr) : 0 }));
+  H.rows = H.rows.filter(obj).map(r => fondNavn({ id: typeof r.id === "string" ? r.id : "", kr: isFinite(tall(r.kr)) ? tall(r.kr) : 0 }, r));
   for (const k of Object.keys(LDEF)) { const d = LDEF[k], v = L[k]; if (typeof d === "number") L[k] = isFinite(tall(v)) ? tall(v) : d; else if (typeof d === "string" ? typeof v !== "string" : !(v === null || obj(v))) L[k] = copy(d); }
 }
 function start(data) {
