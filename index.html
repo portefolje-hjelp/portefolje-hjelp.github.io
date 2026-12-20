@@ -535,6 +535,11 @@ details.card[open] > summary .chev{transform:rotate(180deg)}
   .sheet{grid-template-rows:none}
   .sheet > .results,.sheet > .extra{grid-column:1;grid-row:auto}
   .sheet.res-first > .results{order:-1}
+  /* Lekepenger på mobil: verdien og grafen rett under knappene, personvern og lagring nederst */
+  #view-leke .sheet > .steps,#view-min .sheet > .steps{display:contents}
+  #view-leke .sheet > .steps > .step,#view-min .sheet > .steps > .step{order:1}
+  #view-leke .sheet > .results,#view-min .sheet > .results{order:2}
+  #view-leke .sheet > .steps > .step:last-child,#view-min .sheet > .steps > .step:last-child{order:3}
   .top-in{flex-wrap:wrap;padding-top:14px;gap:4px 24px}
   .tabs{margin:0 -20px;padding:0 12px;width:calc(100% + 40px)}
   .tab{padding:12px 10px 11px;font-size:.92rem}
