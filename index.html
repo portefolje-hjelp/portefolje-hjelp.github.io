@@ -531,6 +531,10 @@ details.card[open] > summary .chev{transform:rotate(180deg)}
 .aside-card dt{font-size:.85rem;color:var(--muted)}
 .aside-card dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 
+.del-adr{width:100%;font:600 1.05rem/1.3 var(--font-body);padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);margin:6px 0 10px;user-select:all;-webkit-user-select:all}
+.del-steg{margin:14px 0 10px;padding-left:20px;display:grid;gap:6px}
+.del-siden p{margin:6px 0}
+.del-fot{user-select:all;-webkit-user-select:all;font-weight:600}
 .foot{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between}
 
 .bottombar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
@@ -725,6 +729,21 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             <div class="card-head"><h2 id="lr-title">Ny på dette? Start her</h2></div>
             <div class="learn"><details><summary>Hva er et fond, og hva er en aksje?<svg class="" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="svar"><p>En <b>aksje</b> er en liten del av ett selskap. Går det dårlig med selskapet, kan du tape mye.</p><p>Et <b>indeksfond</b> eier litt av mange selskaper på én gang. Da betyr det mindre om ett av dem går dårlig.</p><p id="lr-svinger"></p></div></details><details><summary>Hva betyr forventet avkastning?<svg class="" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="svar"><p>Det er hva du kan regne med i snitt per år over lang tid. Det er ikke et løfte. Noen år går opp, andre går ned.</p><p id="lr-regel"></p></div></details><details><summary>Hvorfor kan verdien falle mer når jeg vil tjene mer?<svg class="" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="svar"><p>Høyere avkastning krever mer penger i fond og aksjer, og de faller når børsen faller. Slik har det vært siden 2008 for en blanding av sparekonto, to indeksfond og fem store norske aksjer:</p><div class="tbl-wrap" id="lr-tabell"></div></div></details><details><summary>Hva er spredning?<svg class="" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="svar"><p>Å dele pengene på flere ting som ikke beveger seg likt. Når noe faller, kan noe annet holde seg. Derfor foreslår siden flere fond og aksjer i stedet for bare én.</p><p>Spredning hjelper mindre i store kriser, for da faller det meste samtidig.</p></div></details><details><summary>Hva koster det å spare i fond og aksjer?<svg class="" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="svar"><p>Fond tar en årlig kostnad. Aksjer koster kurtasje når du kjøper og selger. Under «Lag en plan» ser du hva fondskostnaden tar over tid.</p></div></details><details><summary>Når bør jeg la være å investere?<svg class="" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="svar"><p>Når du trenger pengene snart, eller ikke har en buffer på konto. Penger du skal bruke innen tre år, bør stort sett stå trygt.</p></div></details></div>
             <div class="row-btns" style="margin-top:12px"><a class="btn-2" href="#min">Prøv med lekepenger</a><a class="btn-2" href="#leke">Test en krise</a></div>
+          </article>
+          <article class="card wide del-siden" id="del-siden" aria-labelledby="del-t">
+            <div class="card-head"><h2 id="del-t">Del siden med andre</h2></div>
+            <p>Adressen til siden er:</p>
+            <label class="vh" for="del-adr">Adressen til siden</label>
+            <input id="del-adr" class="del-adr" type="text" value="https://portefolje-hjelp.github.io" readonly spellcheck="false" autocomplete="off">
+            <div class="row-btns"><button type="button" class="btn" id="del-kopier">Kopier adressen</button><button type="button" class="btn-2" id="del-del" hidden>Del …</button></div>
+            <p class="privacy-status" id="del-msg" role="status" hidden></p>
+            <ol class="del-steg">
+              <li>Trykk «Kopier adressen». På mobilen kan du også trykke «Del …» og velge Meldinger, Messenger eller e-post.</li>
+              <li>Lim adressen inn i en melding eller e-post, og send den.</li>
+              <li>Den som får meldingen, trykker på lenken, og siden åpnes.</li>
+            </ol>
+            <p class="hint"><b>Skal noen skrive adressen selv?</b> Skriv hele adressen, også <b>https://</b> foran, i adressefeltet øverst i nettleseren. Ikke skriv den i Google-søket: siden er ny og kommer ikke opp der ennå.</p>
+            <p class="hint"><b>Tallene dine blir ikke med.</b> Det du har skrevet inn, ligger bare på din enhet. Den du deler med, får en tom side og fyller inn sine egne tall. Vil du vise noen planen din, bruk «Del planen» under «Lag en plan».</p>
           </article>
           <article class="card wide egen" id="hj-kort" aria-labelledby="hj-title" hidden>
             <div class="card-head"><h2 id="hj-title">Lekeporteføljen din</h2><a class="btn-2" href="#min">Kjøp og selg</a></div>
@@ -1415,6 +1434,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
 
   <footer class="foot">
     <span>Kurser til og med <span class="m-date"></span>. Tallene er regneeksempler, ikke løfter.</span>
+    <span>Del siden: <b class="del-fot">https://portefolje-hjelp.github.io</b></span>
     <span><span class="kun-claude">Det du skriver inn, blir i nettleseren din, bortsett fra lekepengene hvis du lagrer den i kontoen.</span><span class="kun-nett">Det du skriver inn, blir i nettleseren din.</span> Ikke finansiell rådgivning.</span>
   </footer>
 </div>

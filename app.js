@@ -2413,6 +2413,21 @@ function bind() {
   $("#lk-plan").addEventListener("click", lkBuyPlan);
   $("#lk-reset").addEventListener("click", () => { if (L.mode === "idag") L.idag = null; else L.maskin = null; lkMsg(""); save(); renderLeke(); });
   // Del planen
+  // Del siden: adressen er alltid GitHub-siden, også når siden er åpnet et annet sted
+  const DEL_ADR = "https://portefolje-hjelp.github.io";
+  const delMsg = t => { const m = $("#del-msg"); m.textContent = t; m.hidden = !t; };
+  const delKopier = async () => {
+    const f = $("#del-adr"); f.value = DEL_ADR; let ok = false;
+    try { if (navigator.clipboard) { await navigator.clipboard.writeText(DEL_ADR); ok = true; } } catch (e) { ok = false; }
+    if (!ok) { f.focus(); f.select(); try { ok = document.execCommand("copy"); } catch (e) { ok = false; } }
+    delMsg(ok ? "Adressen er kopiert. Lim den inn i en melding eller e-post." : "Adressen er markert. Kopier den selv (hold fingeren på den, eller trykk Cmd/Ctrl + C).");
+  };
+  $("#del-kopier").addEventListener("click", delKopier);
+  $("#del-adr").addEventListener("focus", e => e.target.select());
+  if (navigator.share) { $("#del-del").hidden = false; $("#del-del").addEventListener("click", async () => {
+    try { await navigator.share({ title: "Porteføljehjelp", text: "Se hvor mye risiko du har, og hva du kan gjøre videre med fond og aksjer:", url: DEL_ADR + "/" }); delMsg(""); }
+    catch (e) { if (e && e.name === "AbortError") return; await delKopier(); }
+  }); }
   $("#share-copy").addEventListener("click", async () => {
     const code = planCode($("#share-amt").checked), box = $("#share-code");
     box.value = code; box.hidden = false; box.select();
