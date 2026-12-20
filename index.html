@@ -184,6 +184,8 @@ select:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--acc
 .card-head > div{min-width:0}
 .card h2{font-size:1.28rem;font-weight:700}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:600;background:var(--surface-2);color:var(--ink);flex:none}
+.card-head .pill{max-width:100%;flex:0 1 auto;white-space:normal}
+@media (max-width:520px){.card-head .pill{border-radius:12px}}
 .empty{color:var(--muted);padding:24px 0}
 
 .segbar{display:flex;gap:2px;height:38px}
@@ -947,7 +949,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
               <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </summary>
             <div class="det-body">
-              <p class="hint">Den mørke kurven (lys i mørk visning) viser fordelingene av fondene og aksjene dine som gir minst svingning for hver forventet avkastning (Markowitz). Den grønne linjen går fra den trygge delen til investeringene dine: alle punkter på den er blandinger.</p>
+              <p class="hint">Den lyse kurven viser fordelingene av fondene og aksjene dine som gir minst svingning for hver forventet avkastning (Markowitz). Den grønne linjen går fra den trygge delen til investeringene dine: alle punkter på den er blandinger. Med bare to eller tre fond og aksjer blir kurven svært kort, eller den vises ikke.</p>
               <div class="legend" id="front-legend"></div>
               <div class="chart" id="front"></div>
               <div class="tbl-wrap" id="r-table"></div>
