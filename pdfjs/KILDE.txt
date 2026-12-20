@@ -1,0 +1,1 @@
+pdf.js 6.5.438 (legacy build) fra npm-pakken pdfjs-dist, kontrollert mot npm sin sha512 20.12.2026. Filene heter .js her (i pakken .mjs), ellers uendret. Apache 2.0, se LICENSE.txt.
