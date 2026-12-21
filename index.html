@@ -440,9 +440,17 @@ td small{color:var(--muted);font-weight:500}
 .rt-ref li.pa b{background:var(--accent);color:var(--on-accent)}
 .calc table{font-size:.88rem;margin-top:6px}
 .rt-velg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}
-.rt-velg button{height:44px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line-2);color:var(--ink);font:700 1.05rem/1 var(--font-display);cursor:pointer}
+.rt-velg button{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 0;border-radius:8px;background:var(--surface-2);border:1px solid var(--line-2);color:var(--ink);font:700 1.05rem/1 var(--font-display);cursor:pointer}
 .rt-velg button:hover{border-color:var(--accent)}
 .rt-velg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.rt-velg .rt-avk{font:600 .7rem/1 var(--font-body);opacity:.8;white-space:nowrap}
+.rt-avk-felt{margin-top:12px}
+.maal-rad .field{min-width:0}.maal-rad .money input{min-width:0;width:100%}
+.maal-rad{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;max-width:440px;margin-bottom:10px}
+#h-maal .plain-note{margin-top:8px}
+.maal-tab tr.valgt td{font-weight:700;color:var(--accent)}
+.avk-rad{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.avk-rad .tall{max-width:120px}
 .rt-velg button.na{box-shadow:inset 0 -3px 0 var(--ref)}
 .rt-velg button.nei{opacity:.35;cursor:not-allowed;background:transparent;border-style:dashed}
 .rt-velg button.nei:hover{border-color:var(--line-2)}
@@ -1100,14 +1108,14 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             <div class="card-head"><h2 id="h-title" tabindex="-1">Henter kurser …</h2><span class="pill" id="h-profile" hidden></span></div>
             <div id="h-summary"><div class="loading">Henter kurser …</div></div>
           </article>
-          <article class="card" aria-labelledby="h-risk-t">
-            <div class="card-head"><h2 id="h-risk-t">Risikoen din forklart</h2></div>
-            <div id="h-risk"></div>
-          </article>
           <article class="card" id="h-neste" aria-labelledby="h-neste-t">
             <div class="card-head"><h2 id="h-neste-t">Hva bør du gjøre videre?</h2></div>
-            <p class="hint">Velg hvor mye risiko du vil ha, på samme skala som over. Sparekonto er 1, et globalt indeksfond er 4, og én enkelt aksje er ofte 6. Trenger du pengene innen få år, bør tallet være lavt.</p>
+            <p class="hint">Velg hvor mye risiko du vil ha. Sparekonto er 1, et globalt indeksfond er 4, og én enkelt aksje er ofte 6. Under hvert tall står hva det gir i snitt per år, som et regneeksempel. Trenger du pengene innen få år, bør tallet være lavt.</p>
             <div class="rt-velg" id="h-velg" role="group" aria-label="Risikoen du vil ha"></div>
+            <div class="field rt-avk-felt" id="h-avk-rad" hidden>
+              <label class="lbl" for="h-avk">Eller skriv hvor mye du vil tjene i året</label>
+              <div class="avk-rad"><div class="tall"><input id="h-avk" inputmode="decimal" autocomplete="off" maxlength="5" aria-describedby="h-velg-msg"><span>%</span></div><button type="button" class="btn-2" id="h-avk-go">Finn risikoen</button></div>
+            </div>
             <p class="rt-melding" id="h-velg-msg" role="status" hidden></p>
             <div id="h-steg"></div>
             <h3 class="rt-h3" id="h-buy-title">Hva du kan kjøpe denne måneden</h3>
@@ -1120,11 +1128,20 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
               <button type="button" role="radio" data-kilde="konto" aria-checked="false">Flytt fra sparekontoen</button>
             </div>
             <div id="h-buy"></div>
+            <h3 class="rt-h3" id="h-maal-t">Har du et sparemål?</h3>
+            <p class="hint">Skriv hvor mye du vil ha, og når. Siden regner med det du eier i dag uten å selge noe, og med at nye penger følger risikotallet du valgte over.</p>
+            <div class="maal-rad">
+              <div class="field"><label class="lbl" for="h-maal-kr">Sparemål</label><div class="money"><input id="h-maal-kr" inputmode="numeric" autocomplete="off"><span>kr</span></div></div>
+              <div class="field"><label class="lbl" for="h-maal-ar">Om hvor mange år?</label><div class="money"><input id="h-maal-ar" inputmode="numeric" autocomplete="off" maxlength="2"><span>år</span></div></div>
+            </div>
+            <div id="h-maal" aria-live="polite"></div>
+            <details class="more" id="h-maal-alle" style="margin-top:10px" hidden><summary>Sammenlign alle risikotallene</summary><div class="calc" id="h-maal-tab"></div></details>
             <details class="slik" id="h-slik" open>
               <summary class="rt-h">Slik regner siden</summary>
               <ol class="steg">
-                <li><b>Du beholder det du har.</b> Fondene og aksjene står i samme forhold som i dag.</li>
-                <li><b>Sparekontoen er bryteren.</b> Mer på sparekonto gir lavere risiko, mindre gir høyere. Siden finner andelen som gir tallet du velger.</li>
+                <li><b>Du beholder det du har.</b> Siden selger ingenting for deg.</li>
+                <li><b>Lavere risiko:</b> mer på sparekonto. Siden finner andelen som gir tallet du velger.</li>
+                <li><b>Høyere risiko:</b> du kjøper et bredt indeksfond (det du har mest av, ellers globalt) til blandingen svinger nok. Står det mer enn 10 % på sparekonto, brukes det først, så nye penger. Siden regner ut hvor mye du må kjøpe, og hvor lang tid det tar.</li>
                 <li><b>Ingen aksje over 15 %.</b> Er én aksje større, regnes resten som globalt indeksfond, så ett selskap ikke kan ta alt.</li>
                 <li><b>Alltid litt på sparekonto.</b> Minst 10 % av pengene står der. Har du ikke i tillegg en buffer på 1–3 månedslønner til uforutsette utgifter, bør du bygge den først.</li>
                 <li><b>Nye penger går dit det mangler mest.</b> Siden selger ingenting for deg.</li>
@@ -1132,6 +1149,10 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             </details>
             <details class="more" id="h-neste-mer" style="margin-top:16px" hidden><summary>Se regnestykket</summary><div class="calc" id="h-neste-calc"></div></details>
             <p class="plain-note">Dette er regning ut fra risikoen du valgte og det du eier. Det er ikke personlig rådgivning.</p>
+          </article>
+          <article class="card" aria-labelledby="h-risk-t">
+            <div class="card-head"><h2 id="h-risk-t">Risikoen din forklart</h2></div>
+            <div id="h-risk"></div>
           </article>
           <article class="card" id="h-res" aria-labelledby="h-res-t" hidden>
             <div class="card-head"><h2 id="h-res-t">Hvordan har du gjort det?</h2></div>
@@ -1312,7 +1333,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             <h2>Kort fortalt</h2>
             <ol class="steg">
               <li><b>Sjekk det du eier:</b> siden ser hvor mye det du eier har gått opp og ned de siste fem årene, og gir det et risikotall fra 1 til 7. Det er samme skala som på faktaarkene til fond.</li>
-              <li><b>Hva bør du gjøre videre:</b> du velger hvor mye risiko du vil ha. Siden beholder fondene og aksjene dine i samme forhold og finner hvor mye som bør stå på sparekonto for å treffe tallet. Ingen aksje får mer enn 15 %, minst 10 % står på sparekonto, og nye penger går dit det mangler mest.</li>
+              <li><b>Hva bør du gjøre videre:</b> du velger hvor mye risiko du vil ha, eller hvor mye du vil tjene i året. Siden selger ingenting. For lavere risiko finner den hvor mye som bør stå på sparekonto. For høyere risiko regner den ut hvor mye du må kjøpe av et bredt indeksfond. Ingen aksje får mer enn 15 %, minst 10 % står på sparekonto, og nye penger går dit det mangler mest. Avkastningen under hvert tall er regnet på samme måte som i «Lag en plan». Skriver du et sparemål, regner siden 2 000 forløp med ekte uker fra 2008. Det du eier, står som det er, og nye penger følger risikotallet du velger. Svaret er hva du må spare i måneden for å nå målet i 5 av 10, 3 av 4 eller 9 av 10 forløp, før skatt og prisstigning.</li>
               <li><b>Lag en plan:</b> siden regner med at et bredt indeksfond i snitt gir sparerenten (<span class="m-rf"></span>) pluss et tillegg for risiko (<span class="m-mrp"></span>), minus kostnaden. Så finner den hvor mye som må stå i fond og aksjer for å nå avkastningen du ønsker. Resten står trygt.</li>
               <li><b>Eksempel:</b> <span id="m-eks"></span></li>
               <li><b>Krisene og fallet:</b> fordelingen prøves på ekte kurser fra 2008 til i dag. Det største fallet du ser, har skjedd. Et nytt krakk kan bli verre.</li>
