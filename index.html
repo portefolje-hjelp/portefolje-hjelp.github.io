@@ -1142,12 +1142,32 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
               <p><b>Hvorfor CSV er best:</b> en CSV-fil er en ren tabell med én linje per hendelse. Siden leser den på et øyeblikk og får med alt: kjøp, salg, innskudd, utbytte og saldoen på kontoen.</p>
               <p><b>PDF går, men tar lenger tid:</b> i PDF-en har hver hendelse sin egen side. Nettsiden laster først sin egen PDF-leser (rundt 2 MB, fra samme nettsted) og leser så side for side, så det tar noen sekunder for lange filer. Filen din sendes ikke noe sted. PDF-en viser ikke saldoen, så nettsiden regner den ut, og du bør sjekke den mot banken. Sider som ikke er handler, innskudd eller kostnader, hoppes over, og da står det hvilke.</p>
             </details>
-            <p class="hint">Annen bank, eller har du ikke filen? Skriv inn det du eier under «Det du eier i dag» i stedet.</p>
+            <p class="hint">Annen bank? Har du en PDF- eller CSV-fil med oversikten over det du eier, for eksempel årsoppgaven, kan du velge den her også. Siden leter etter navn og beløp i den. Ellers kan du lime inn oversikten fra nettbanken under.</p>
             <p class="hint">Har du flere kontoer? Legg til opptil 20 filer. Siden regner dem sammen, og samme handel telles bare én gang.</p>
             <input type="file" id="imp-fil" class="vh" multiple accept=".csv,.tsv,.txt,.pdf,text/csv,text/plain,application/pdf" tabindex="-1" aria-hidden="true">
             <button type="button" class="btn-2" id="imp-velg">Velg filer</button>
             <p class="feil" id="imp-err" role="alert" hidden></p>
             <p class="hint">Filene leses bare i nettleseren din. De sendes ikke noe sted.</p>
+          </div>
+          <div class="step step-lim">
+            <div class="step-head"><h2>Lim inn fra nettbanken</h2></div>
+            <p class="hint">For alle banker: kopier oversikten over fondene og aksjene dine i nettbanken og lim den inn her. Siden finner navn og beløp, og du ser over alt før noe brukes.</p>
+            <details class="more bruk" id="lim-hjelp">
+              <summary>Slik kopierer du fra nettbanken</summary>
+              <ol class="steg">
+                <li>Logg inn i nettbanken i en nettleser, helst på PC eller Mac. I bankappen på mobilen går det ofte ikke an å merke tekst.</li>
+                <li>Åpne siden som viser fondene og aksjene dine med navn og verdi. Den heter ofte «Sparing», «Fond», «Portefølje» eller «Beholdning».</li>
+                <li>Merk alt på siden: trykk Ctrl og A samtidig (på Mac: Cmd og A). Kopier: Ctrl og C (Cmd og C).<br>På mobil: hold fingeren på teksten, velg «Marker alle» og så «Kopier».</li>
+                <li>Trykk i feltet under og lim inn: Ctrl og V (Cmd og V), eller hold fingeren i feltet og velg «Lim inn».</li>
+              </ol>
+              <p>Det gjør ingenting at menyer og annen tekst blir med. Siden ser etter linjer med et navn og et beløp. Står det en sum eller «Totalt», brukes den til å sjekke at alt er med.</p>
+              <p>Siden kan ta feil når nettbanken viser flere tall per fond, for eksempel både verdi og hva du betalte. Rader den er usikker på, merkes «Sjekk beløpet».</p>
+            </details>
+            <label for="lim-tekst">Tekst fra nettbanken</label>
+            <textarea id="lim-tekst" rows="5" autocomplete="off" spellcheck="false" placeholder="Lim inn her"></textarea>
+            <div class="row-btns"><button type="button" class="btn-2" id="lim-les">Finn fond og aksjer</button></div>
+            <p class="feil" id="lim-err" role="alert" hidden></p>
+            <p class="hint">Teksten leses bare i nettleseren din. Den sendes ikke noe sted og lagres ikke.</p>
           </div>
           <div class="step step-eier">
             <div class="step-head"><h2>Det du eier i dag</h2></div>
@@ -1171,7 +1191,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
               <button type="button" class="link-btn" id="hold-clear">Tøm alt</button>
             </div>
             <p class="hold-kort" id="hold-kort" hidden></p>
-            <p class="hint">Har du fond i Nordea, DNB, KLP eller en annen bank? Trykk «+ Velg fond og aksjer» og skriv navnet på fondet. Da foreslår siden typen fondet ligner mest på.</p>
+            <p class="hint">Har du fond i Nordea, DNB, KLP eller en annen bank? Trykk «+ Velg fond og aksjer» og skriv navnet på fondet. Da foreslår siden typen fondet ligner mest på. Du kan også lime inn hele oversikten fra nettbanken under «Lim inn fra nettbanken».</p>
             <p class="hint">Finner du ikke aksjen din? Velg «Annen aksje på Oslo Børs». Da regnes den som det norske markedet. Én enkelt aksje svinger vanligvis mer.</p>
           </div>
           <div class="step"><div class="privacy" id="privacy-sjekk"></div></div>
