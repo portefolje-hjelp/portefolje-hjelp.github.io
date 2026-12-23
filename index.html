@@ -27,7 +27,7 @@
     --bg:#0c0d0e; --surface:#18191b; --surface-2:#242629; --ink:#f2f3f4; --muted:#a7adb4; --faint:#7d848c;
     --line:#2a2d31; --line-2:#454a50; --grid:#26292c; --axis:#454a50;
     --accent:#3ad193; --accent-hover:#6fe0b1; --on-accent:#04210f; --accent-wash:rgba(58,209,147,.2); --accent-soft:#143024;
-    --fond:#3273e6; --aksje:#c65613; --spare:#6b7581; --rente:#8c5fd2; --ref:#858d96; --on-fill:#ffffff; --neg:#ff8078; --track:#3a3e43;
+    --fond:#2f6fdf; --aksje:#bd5110; --spare:#6b7581; --rente:#8c5fd2; --ref:#858d96; --on-fill:#ffffff; --neg:#ff8078; --track:#3a3e43;
     --warn-bg:#2a2311; --warn-ink:#f0cf8c; --warn-edge:#6b5525;
     --tip-shadow:0 6px 24px rgba(0,0,0,.55);
     color-scheme:dark;
@@ -37,7 +37,7 @@
   --bg:#0c0d0e; --surface:#18191b; --surface-2:#242629; --ink:#f2f3f4; --muted:#a7adb4; --faint:#7d848c;
   --line:#2a2d31; --line-2:#454a50; --grid:#26292c; --axis:#454a50;
   --accent:#3ad193; --accent-hover:#6fe0b1; --on-accent:#04210f; --accent-wash:rgba(58,209,147,.2); --accent-soft:#143024;
-  --fond:#3273e6; --aksje:#c65613; --spare:#6b7581; --rente:#8c5fd2; --ref:#858d96; --on-fill:#ffffff; --neg:#ff8078; --track:#3a3e43;
+  --fond:#2f6fdf; --aksje:#bd5110; --spare:#6b7581; --rente:#8c5fd2; --ref:#858d96; --on-fill:#ffffff; --neg:#ff8078; --track:#3a3e43;
   --warn-bg:#2a2311; --warn-ink:#f0cf8c; --warn-edge:#6b5525;
   --tip-shadow:0 6px 24px rgba(0,0,0,.55);
   color-scheme:dark;
@@ -167,13 +167,12 @@ select:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--acc
 .mer-kort > summary small{font-weight:400;color:var(--muted)}
 .mer-kort .mer-inni{display:grid;gap:16px;margin-top:16px}
 .hold-kort{margin-top:4px;font-size:.95rem}
-@media (max-width:920px){ #view-sjekk .steps{display:flex;flex-direction:column} #view-sjekk .steps > .lett-start{order:0} #view-sjekk .steps > .step-eier{order:1} #view-sjekk .steps > .step-fil{order:2} #view-sjekk .steps > .step:last-child{order:3}
+@media (max-width:920px){ #view-sjekk .steps{display:flex;flex-direction:column} #view-sjekk .steps > .step{order:1} #view-sjekk .steps > .lett-start{order:0} #view-sjekk .steps > .step:last-child{order:3}
   /* Når det er noe å vise, kommer resultatet rett etter skjemaet. Filer og personvern havner under. */
   #view-sjekk .sheet:has(#hold-results:not(.tom)) > .steps{display:contents}
+  #view-sjekk .sheet:has(#hold-results:not(.tom)) > .steps > .step{order:1}
   #view-sjekk .sheet:has(#hold-results:not(.tom)) > .steps > .lett-start{order:0}
-  #view-sjekk .sheet:has(#hold-results:not(.tom)) > .steps > .step-eier{order:1}
   #view-sjekk .sheet:has(#hold-results:not(.tom)) > .results{order:2}
-  #view-sjekk .sheet:has(#hold-results:not(.tom)) > .steps > .step-fil{order:3}
   #view-sjekk .sheet:has(#hold-results:not(.tom)) > .steps > .step:last-child{order:4} }
 @media (max-width:640px){ .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch} .tab{padding:9px 8px 8px;font-size:.9rem;white-space:nowrap;flex:none} .tabs{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);padding-right:36px} .tabs.rullet{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 82%,transparent)} #h-tall-ut th:nth-child(6),#h-tall-ut td:nth-child(6){display:none} #h-tall-ut table{font-size:.82rem} }
 .test-varsel{border-left:3px solid var(--neg);background:var(--surface-2);border-radius:8px;padding:10px 12px}
@@ -329,7 +328,7 @@ input[type=range].tom{--c:var(--faint)}
 .home-sjekk p{color:var(--muted);margin-top:6px;max-width:60ch}
 .lp-valg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface-2);margin:10px 0 4px}
 .lp-valg a{padding:7px 14px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;font-size:.9rem}
-.lp-valg a[aria-current]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.lp-valg a[aria-current]{background:var(--ink);color:var(--surface)}
 .pf-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;margin-bottom:6px}
 .pf-ch{font-size:1.02rem;font-weight:600;margin-top:4px}
 .pf-ch span{color:var(--muted);font-weight:400}
@@ -511,7 +510,9 @@ dialog.panel::backdrop{background:rgba(0,0,0,.55)}
 @keyframes pek{0%,40%{box-shadow:0 0 0 4px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 @media (max-width:640px){
   dialog.panel{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
-  .hjelp-knapp{right:10px;padding:7px 11px;font-size:.85rem;opacity:.95}
+  .hjelp-knapp{right:10px;padding:0;width:48px;height:48px;justify-content:center}
+  .hjelp-knapp span{background:none;color:inherit;font-size:1.4rem;width:auto;height:auto}
+  .hjelp-knapp .hj-tekst{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 .maal-rad .field{min-width:0}.maal-rad .money input{min-width:0;width:100%}
 .maal-rad{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;max-width:440px;margin-bottom:10px}
@@ -520,7 +521,7 @@ dialog.panel::backdrop{background:rgba(0,0,0,.55)}
 .avk-rad{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .avk-rad .tall{max-width:120px}
 .rt-velg button.na{box-shadow:inset 0 -3px 0 var(--ref)}
-.rt-velg button.nei{opacity:.35;cursor:not-allowed;background:transparent;border-style:dashed}
+.rt-velg button.nei{opacity:.55;cursor:not-allowed;background:transparent;border-style:dashed}
 .rt-velg button.nei:hover{border-color:var(--line-2)}
 .rt-melding{margin-top:8px;font-size:.92rem;color:var(--ink)}
 .rt-velg-hint{font-size:.82rem;color:var(--muted);margin-top:6px}
@@ -744,6 +745,37 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
 @media (max-width:640px){
   .mini-assump{grid-template-columns:minmax(0,1fr)}
 }
+/* v14 */
+select{appearance:none;-webkit-appearance:none;min-height:46px;padding-right:34px!important;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-size:6px 6px;background-position:right 19px center,right 13px center;background-repeat:no-repeat}
+.hjem-forst{margin-bottom:28px}
+.legg-valg{display:grid;gap:8px}
+.legg{display:grid;gap:3px;text-align:left;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);color:var(--ink);padding:12px 14px;min-height:56px;font:500 1rem/1.3 var(--font-body);cursor:pointer}
+.legg small{color:var(--muted);font-size:.84rem;font-weight:400}
+.legg:hover,.legg[aria-expanded=true]{border-color:var(--accent)}
+.legg[aria-expanded=true]{box-shadow:inset 3px 0 0 var(--accent)}
+.legg.stor{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.legg.stor small{color:inherit}
+.step:focus{outline:0}
+.lett-start > .link-btn{justify-self:start}
+details.ekstra{border-top:1px solid var(--line);margin-top:0}
+#h-maal-d{margin-top:22px}
+details.ekstra + .plain-note{border-top:1px solid var(--line);padding-top:14px;margin-top:0}
+details.ekstra > summary{list-style:none;cursor:pointer;padding:13px 28px 13px 0;position:relative;display:grid;gap:2px}
+details.ekstra > summary::-webkit-details-marker{display:none}
+details.ekstra > summary small{color:var(--muted);font-size:.86rem}
+details.ekstra > summary::after{content:"";position:absolute;right:6px;top:50%;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg)}
+details.ekstra[open] > summary::after{transform:translateY(-30%) rotate(225deg)}
+details.ekstra[open]{padding-bottom:18px}
+.raad{background:var(--accent-soft);border-radius:12px;padding:16px;margin-top:16px;display:grid;gap:10px}
+.raad h3{font-size:1.1rem;line-height:1.3}
+.raad dl{display:grid;gap:8px;margin:0}
+.raad dl > div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px}
+.raad dt{min-width:0;overflow-wrap:anywhere}
+.raad dd{margin:0;font-weight:700}
+.raad-obs{font-size:.92rem}
+.raad-knapper{display:flex;flex-wrap:wrap;gap:8px}
+.raad-knapper .link-btn{text-align:left}
+.hvorfor{margin-top:10px}
 </style>
 <script>(function(){var n=/\.github\.io$/i.test(location.hostname)||/[?&]nett=1(&|$)/.test(location.search);if(!n)return;document.documentElement.classList.add("pa-nett");var x=false;try{x=top!==self&&top.location.origin!==location.origin}catch(e){x=true}if(x)document.documentElement.style.display="none";var m=document.createElement("meta");m.httpEquiv="Content-Security-Policy";m.content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";document.head.appendChild(m);})();</script>
 </head>
@@ -769,6 +801,12 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
   <main>
     <!-- ============ HJEM ============ -->
     <section id="view-hjem" class="view" aria-label="Hjem">
+      <div class="hjem-forst">
+        <article class="card wide home-sjekk" aria-labelledby="hs-title">
+          <div><h2 id="hs-title">Har du fond eller aksjer allerede?</h2><p>Legg inn det du eier, så ser du risikoen og hva du kan gjøre videre.</p></div>
+          <div class="row-btns hs-knapper"><a class="btn" href="#sjekk" id="hs-go">Sjekk det du eier</a><button type="button" class="btn-2" id="hs-steg">Jeg vil ha hjelp steg for steg</button></div>
+        </article>
+      </div>
       <div class="film">
         <div class="film-top">
           <div><h1>Pengene vokser ikke i en rett linje</h1><p class="lede">Her ser du 100 000 kr satt inn på Oslo Børs i januar 2008. Pengene følger en norsk indeks med de 25 mest omsatte aksjene. Kursene er ekte.</p></div>
@@ -778,10 +816,6 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
         <div class="film-bunn"><button type="button" class="btn-2" id="film-btn" disabled>Pause</button><p id="film-txt">Henter kurser …</p></div>
       </div>
       <div class="home" id="home">
-          <article class="card wide home-sjekk" aria-labelledby="hs-title">
-            <div><h2 id="hs-title">Har du fond eller aksjer allerede?</h2><p>Les inn filen fra banken eller skriv inn det du eier. Da ser du hvor mye risiko du har hatt, og hva du kan gjøre videre.</p></div>
-            <div class="row-btns hs-knapper"><a class="btn" href="#sjekk" id="hs-go">Sjekk det du eier</a><button type="button" class="btn-2" id="hs-steg">Jeg vil ha hjelp steg for steg</button></div>
-          </article>
           <article class="card home-plan" aria-labelledby="hp-title">
               <h2 id="hp-title">Hvor mye vil du tjene i året?</h2>
               <div class="goal2">
@@ -1123,12 +1157,23 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
       <div class="sheet">
         <aside class="steps" aria-label="Det du eier">
           <div class="step lett-start">
-            <div class="step-head"><h2>Synes du dette er vanskelig?</h2></div>
-            <p class="hint">Ta det steg for steg. Siden spør om én ting om gangen og forklarer hvor i banken du finner tallene.</p>
-            <div class="row-btns"><button type="button" class="btn" id="steg-start">Legg inn steg for steg</button><button type="button" class="btn-2" data-hjelp="finn">Hvor ser jeg hva jeg eier?</button></div>
+            <div class="step-head"><h2>Hvordan vil du legge inn det du eier?</h2></div>
+            <p id="legg-obs" role="status" hidden><b>Legg inn det du eier først.</b> Da får du se dette.</p>
+            <div class="legg-valg" id="legg-valg">
+              <button type="button" class="legg stor" id="steg-start"><b>Legg inn steg for steg</b><small>Enklest. Siden spør om én ting om gangen.</small></button>
+              <button type="button" class="legg" data-legg="lim" aria-expanded="false" aria-controls="legg-lim"><b>Lim inn fra nettbanken</b><small>For alle banker. Best på PC.</small></button>
+              <button type="button" class="legg" data-legg="fil" aria-expanded="false" aria-controls="legg-fil"><b>Hent fra en fil</b><small>Fra Nordnet, eller en PDF fra banken din.</small></button>
+              <button type="button" class="legg" data-legg="skriv" aria-expanded="false" aria-controls="legg-skriv"><b>Skriv inn selv</b><small>Velg fond og aksjer fra en liste.</small></button>
+            </div>
+            <button type="button" class="link-btn" data-hjelp="finn">Hvor ser jeg hva jeg eier?</button>
           </div>
-          <div class="step step-fil">
-            <div class="step-head"><h2>Hent fra filer</h2></div>
+          <div class="step step-sum" id="legg-sum" hidden>
+            <div class="step-head"><h2>Det du har lagt inn</h2></div>
+            <p id="legg-sum-t"></p>
+            <div class="row-btns"><button type="button" class="btn-2" id="legg-endre">Endre eller legg til</button></div>
+          </div>
+          <div class="step step-fil" id="legg-fil" tabindex="-1" hidden>
+            <div class="step-head"><h2>Hent fra en fil</h2></div>
             <p class="hint">Har du Nordnet? Last ned transaksjonene dine som CSV-fil (eller PDF), og velg filen her. Siden finner ut hva du eier, hva det er verdt, og hva du har tjent eller tapt.</p>
             <details class="more bruk" id="imp-hjelp">
               <summary>Slik henter du filen fra Nordnet</summary>
@@ -1142,14 +1187,14 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
               <p><b>Hvorfor CSV er best:</b> en CSV-fil er en ren tabell med én linje per hendelse. Siden leser den på et øyeblikk og får med alt: kjøp, salg, innskudd, utbytte og saldoen på kontoen.</p>
               <p><b>PDF går, men tar lenger tid:</b> i PDF-en har hver hendelse sin egen side. Nettsiden laster først sin egen PDF-leser (rundt 2 MB, fra samme nettsted) og leser så side for side, så det tar noen sekunder for lange filer. Filen din sendes ikke noe sted. PDF-en viser ikke saldoen, så nettsiden regner den ut, og du bør sjekke den mot banken. Sider som ikke er handler, innskudd eller kostnader, hoppes over, og da står det hvilke.</p>
             </details>
-            <p class="hint">Annen bank? Har du en PDF- eller CSV-fil med oversikten over det du eier, for eksempel årsoppgaven, kan du velge den her også. Siden leter etter navn og beløp i den. Ellers kan du lime inn oversikten fra nettbanken under.</p>
+            <p class="hint">Annen bank? Har du en PDF- eller CSV-fil med oversikten over det du eier, for eksempel årsoppgaven, kan du velge den her også. Siden leter etter navn og beløp i den. Ellers kan du velge «Lim inn fra nettbanken» over.</p>
             <p class="hint">Har du flere kontoer? Legg til opptil 20 filer. Siden regner dem sammen, og samme handel telles bare én gang.</p>
             <input type="file" id="imp-fil" class="vh" multiple accept=".csv,.tsv,.txt,.pdf,text/csv,text/plain,application/pdf" tabindex="-1" aria-hidden="true">
             <button type="button" class="btn-2" id="imp-velg">Velg filer</button>
             <p class="feil" id="imp-err" role="alert" hidden></p>
             <p class="hint">Filene leses bare i nettleseren din. De sendes ikke noe sted.</p>
           </div>
-          <div class="step step-lim">
+          <div class="step step-lim" id="legg-lim" tabindex="-1" hidden>
             <div class="step-head"><h2>Lim inn fra nettbanken</h2></div>
             <p class="hint">For alle banker: kopier oversikten over fondene og aksjene dine i nettbanken og lim den inn her. Siden finner navn og beløp, og du ser over alt før noe brukes.</p>
             <details class="more bruk" id="lim-hjelp">
@@ -1169,7 +1214,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             <p class="feil" id="lim-err" role="alert" hidden></p>
             <p class="hint">Teksten leses bare i nettleseren din. Den sendes ikke noe sted og lagres ikke.</p>
           </div>
-          <div class="step step-eier">
+          <div class="step step-eier" id="legg-skriv" tabindex="-1" hidden>
             <div class="step-head"><h2>Det du eier i dag</h2></div>
             <div class="field">
               <label class="lbl" for="hold-cash">På sparekonto</label>
@@ -1204,19 +1249,21 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
           </article>
           <article class="card" id="h-neste" aria-labelledby="h-neste-t">
             <div class="card-head"><h2 id="h-neste-t">Hva bør du gjøre videre?</h2></div>
-            <p class="hint">Velg hvor mye risiko du vil ha. Sparekonto er 1, et globalt indeksfond er 4, og én enkelt aksje er ofte 6. Under hvert tall står hva det gir i snitt per år, som et regneeksempel. Trenger du pengene innen få år, bør tallet være lavt.</p>
+            <p class="hint">Velg hvor mye risiko du vil ha. Sparekonto er 1, et globalt indeksfond er 4, og én enkelt aksje er ofte 6. Trenger du pengene innen få år, bør tallet være lavt.</p>
             <div class="kjop-valg">
               <p class="lbl" id="h-kjop-l">Hva vil du kjøpe for nye penger?</p>
               <div class="toggle tre" role="radiogroup" aria-labelledby="h-kjop-l" id="h-kjop"><button type="button" role="radio" data-kjop="fond" aria-checked="true">Bare fond</button><button type="button" role="radio" data-kjop="aksje" aria-checked="false">Bare aksjer</button><button type="button" role="radio" data-kjop="begge" aria-checked="false">Fond og aksjer</button></div>
               <p class="hint" id="h-kjop-hint"></p>
             </div>
             <div class="rt-velg" id="h-velg" role="group" aria-label="Risikoen du vil ha"></div>
+            <p class="rt-velg-hint" id="h-avk-forklar"></p>
             <div class="field rt-avk-felt" id="h-avk-rad" hidden>
               <label class="lbl" for="h-avk">Eller skriv hvor mye du vil tjene i året</label>
               <div class="avk-rad"><div class="tall"><input id="h-avk" inputmode="decimal" autocomplete="off" maxlength="5" aria-describedby="h-velg-msg"><span>%</span></div><button type="button" class="btn-2" id="h-avk-go">Finn risikoen</button></div>
             </div>
             <p class="rt-melding" id="h-velg-msg" role="status" hidden></p>
             <div id="h-steg"></div>
+            <div id="h-kjop-del" hidden>
             <h3 class="rt-h3" id="h-buy-title">Hva du kan kjøpe denne måneden</h3>
             <div class="field" style="max-width:320px">
               <label class="lbl" for="hold-mnd" id="hold-mnd-l">Beløp du setter inn denne måneden</label>
@@ -1227,7 +1274,8 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
               <button type="button" role="radio" data-kilde="konto" aria-checked="false">Flytt fra sparekontoen</button>
             </div>
             <div id="h-buy"></div>
-            <h3 class="rt-h3" id="h-maal-t">Har du et sparemål?</h3>
+            </div>
+            <details class="ekstra" id="h-maal-d"><summary id="h-maal-t"><b>Har du et sparemål?</b><small>Se om du når det med risikoen du har valgt</small></summary>
             <p class="hint">Skriv hvor mye du vil ha, og når. Siden regner med det du eier i dag uten å selge noe, og med at nye penger følger risikotallet du valgte over.</p>
             <div class="maal-rad">
               <div class="field"><label class="lbl" for="h-maal-kr">Sparemål</label><div class="money"><input id="h-maal-kr" inputmode="numeric" autocomplete="off"><span>kr</span></div></div>
@@ -1235,9 +1283,9 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             </div>
             <div id="h-maal" aria-live="polite"></div>
             <details class="more" id="h-maal-alle" style="margin-top:10px" hidden><summary>Sammenlign alle risikotallene</summary><div class="calc" id="h-maal-tab"></div></details>
-            <h3 class="rt-h3" id="h-om-t">Vil du heller endre alt nå?</h3>
+            </details>
+            <details class="ekstra" id="h-om-d"><summary id="h-om-t"><b>Vil du heller endre alt nå?</b><small>Regn ut hva det koster å selge og kjøpe nytt</small></summary>
             <p class="hint">Har du mye mer (eller mindre) risiko enn du er komfortabel med, kan du selge og kjøpe nytt med en gang. Det koster kurtasje og kanskje skatt. Her ser du hva det koster for risikotallet du valgte over, og om det finnes en billigere vei.</p>
-            <details class="more" id="h-om-d"><summary>Regn ut hva det koster å legge om</summary>
               <p class="lbl" id="h-om-velg-l" style="margin-top:10px">Hvilken risiko vil du ha?</p>
               <div class="rt-velg om-velg" id="h-om-velg" role="group" aria-labelledby="h-om-velg-l"></div>
               <div class="om-felt">
@@ -1249,15 +1297,15 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
               <p class="hint">Kurtasjen står i prislisten til banken. Tar banken et fast beløp eller en prosent, bruker siden det som er høyest. Fond i nettbanken koster ofte 0 kr. Gevinst er hvor mye det du eier har steget siden du kjøpte. Står alt på aksjesparekonto (ASK), la feltet stå tomt.</p>
               <div id="h-om" aria-live="polite"></div>
             </details>
-            <details class="slik" id="h-slik" open>
-              <summary class="rt-h">Slik regner siden</summary>
+            <details class="ekstra" id="h-slik">
+              <summary><b>Slik regner siden</b><small>Reglene bak forslagene</small></summary>
               <ol class="steg">
                 <li><b>Du beholder det du har.</b> Siden selger ingenting for deg.</li>
-                <li><b>Lavere risiko:</b> mer på sparekonto. Siden finner andelen som gir tallet du velger.</li>
-                <li><b>Høyere risiko:</b> med «Bare fond» kjøper du et bredt indeksfond (det du har mest av, ellers globalt) til blandingen svinger nok. Med «Bare aksjer» eller «Fond og aksjer» velger siden aksjer i ulike bransjer, blant de roligste som svinger nok. Står det mer enn 10 % på sparekonto, brukes det først, så nye penger. Siden regner ut hvor mye du må kjøpe, og hvor lang tid det tar. Krever det mer enn dobbelt så mye som du eier, sier siden at det ikke går.</li>
+                <li><b>Lavere risiko:</b> mer på sparekonto. Siden finner andelen som gir tallet du velger. Med «Bare aksjer» kan noe også gå til rolige aksjer, og med «Fond og aksjer» også til rentefond.</li>
+                <li><b>Høyere risiko:</b> med «Bare fond» kjøper du et bredt indeksfond (det du har mest av, ellers globalt) til blandingen svinger nok. Med «Bare aksjer» eller «Fond og aksjer» velger siden aksjer i ulike bransjer, blant de roligste som svinger nok. Står det mer enn 10 % på sparekonto, brukes det først, så nye penger. Siden regner ut hvor mye du må kjøpe, og hvor lang tid det tar. Må du kjøpe aksjer for mer enn dobbelt så mye som du eier, sier siden at det ikke går. Med «Bare fond» viser den summen, også når den er stor.</li>
                 <li><b>Ingen aksje over 15 %.</b> Er én aksje større, regnes resten som globalt indeksfond, så ett selskap ikke kan ta alt.</li>
                 <li><b>Alltid litt på sparekonto.</b> Minst 10 % av pengene står der. Har du ikke i tillegg en buffer på 1–3 månedslønner til uforutsette utgifter, bør du bygge den først.</li>
-                <li><b>Nye penger går dit det mangler mest.</b> Siden selger ingenting for deg. Vil du selge selv, viser «Vil du heller endre alt nå?» hva det koster.</li>
+                <li><b>Nye penger følger målet.</b> Med «Bare fond» går alt til ett bredt fond når risikoen skal opp, og til sparekontoen når den skal ned. Ellers går pengene dit det mangler mest. Siden selger ingenting for deg. Vil du selge selv, viser «Vil du heller endre alt nå?» hva det koster.</li>
               </ol>
             </details>
             <details class="more" id="h-neste-mer" style="margin-top:16px" hidden><summary>Se regnestykket</summary><div class="calc" id="h-neste-calc"></div></details>
@@ -1446,7 +1494,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             <h2>Kort fortalt</h2>
             <ol class="steg">
               <li><b>Sjekk det du eier:</b> siden ser hvor mye det du eier har gått opp og ned de siste fem årene, og gir det et risikotall fra 1 til 7. Det er samme skala som på faktaarkene til fond.</li>
-              <li><b>Hva bør du gjøre videre:</b> du velger hvor mye risiko du vil ha, eller hvor mye du vil tjene i året. Du velger også om nye penger skal gå til bare fond, bare aksjer eller begge. Siden selger ingenting. For lavere risiko finner den hvor mye som bør stå på sparekonto. For høyere risiko regner den ut hvor mye du må kjøpe av et bredt indeksfond, eller av aksjer siden velger i ulike bransjer. Kalkulatoren «Vil du heller endre alt nå?» viser hva det koster å selge: kurtasje per handel og 37,84 % skatt av gevinst utenfor aksjesparekonto. Ingen aksje får mer enn 15 %, minst 10 % står på sparekonto, og nye penger går dit det mangler mest. Avkastningen under hvert tall er regnet på samme måte som i «Lag en plan». Skriver du et sparemål, regner siden 2 000 forløp med ekte uker fra 2008. Det du eier, står som det er, og nye penger følger risikotallet du velger. Svaret er hva du må spare i måneden for å nå målet i 5 av 10, 3 av 4 eller 9 av 10 forløp, før skatt og prisstigning.</li>
+              <li><b>Hva bør du gjøre videre:</b> du velger hvor mye risiko du vil ha, eller hvor mye du vil tjene i året. Du velger også om nye penger skal gå til bare fond, bare aksjer eller begge. Siden selger ingenting. For lavere risiko går nye penger til sparekonto. Velger du aksjer, kan noe også gå til rolige aksjer, og med «Fond og aksjer» også til rentefond. For høyere risiko regner den ut hvor mye du må kjøpe av et bredt indeksfond, eller av aksjer siden velger i ulike bransjer. Kalkulatoren «Vil du heller endre alt nå?» viser hva det koster å selge: kurtasje per handel og 37,84 % skatt av gevinst utenfor aksjesparekonto. Ingen aksje får mer enn 15 %, og minst 10 % står på sparekonto. Med «Bare fond» går nye penger til ett bredt fond når risikoen skal opp, og til sparekontoen når den skal ned. Ellers går de dit det mangler mest. Avkastningen under hvert tall er regnet på samme måte som i «Lag en plan». Skriver du et sparemål, regner siden 2 000 forløp med ekte uker fra 2008. Det du eier, står som det er, og nye penger følger risikotallet du velger. Svaret er hva du må spare i måneden for å nå målet i 5 av 10, 3 av 4 eller 9 av 10 forløp, før skatt og prisstigning.</li>
               <li><b>Lag en plan:</b> siden regner med at et bredt indeksfond i snitt gir sparerenten (<span class="m-rf"></span>) pluss et tillegg for risiko (<span class="m-mrp"></span>), minus kostnaden. Så finner den hvor mye som må stå i fond og aksjer for å nå avkastningen du ønsker. Resten står trygt.</li>
               <li><b>Eksempel:</b> <span id="m-eks"></span></li>
               <li><b>Krisene og fallet:</b> fordelingen prøves på ekte kurser fra 2008 til i dag. Det største fallet du ser, har skjedd. Et nytt krakk kan bli verre.</li>
@@ -1540,7 +1588,7 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
             <li class="kun-nett"><b>Lekepenger fra i dag.</b> Lekeporteføljen lagres bare i denne nettleseren (localStorage). Bytter du telefon eller sletter nettleserdata, er den borte. «Slett porteføljen» fjerner den.</li>
             <li><b>Ingen andre nettsteder.</b> Kursene og skrifttypene ligger sammen med siden, så den henter ingenting fra andre nettsteder mens du bruker den.<span class="kun-claude"> Plattformen siden ligger på, blokkerer dessuten at sider sender data til andre nettsteder.</span></li>
             <li><b>Ingen sporing.</b> Siden har ingen analyseverktøy eller annonser, og den setter selv ingen informasjonskapsler.</li>
-            <li><b>Du bestemmer om noe huskes.</b> Som standard glemmes alt når du lukker fanen, også lekepengene fra en dato bakover. Krysser du av for «Husk tallene mine på denne enheten», lagres de bare i denne nettleseren til du trykker «Slett alt fra denne enheten» eller fjerner krysset. Min portefølje har egen lagring: den står til du trykker «Slett porteføljen» eller «Slett alt fra denne enheten».</li>
+            <li><b>Du bestemmer om noe huskes.</b> Som standard glemmes alt når du lukker fanen, også lekepengene fra en dato bakover. Krysser du av for «Husk tallene mine på denne enheten», lagres de bare i denne nettleseren til du trykker «Slett alt fra denne enheten» eller fjerner krysset. Lekepengene fra i dag har egen lagring: den står til du trykker «Slett porteføljen» eller «Slett alt fra denne enheten».</li>
             <li><b>Ingen personopplysninger.</b> Siden spør aldri om navn, personnummer, kontonummer eller BankID. Skriv aldri inn slikt her, og vær skeptisk til sider som ber om det.</li>
             <li><b>Delt PC eller nettbrett?</b> La være å huske tallene, eller slett dem når du er ferdig.</li>
             <li class="kun-nett"><b>Hvor siden ligger.</b> Siden ligger på GitHub Pages. Som alle nettsteder får GitHub vite at siden blir åpnet (blant annet IP-adressen din). Les mer i <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHubs personvernerklæring</a>.</li>
@@ -1580,11 +1628,11 @@ html.pa-nett .kun-claude{display:none!important}html:not(.pa-nett) .kun-nett{dis
 
 <noscript><p style="padding:16px">Siden trenger JavaScript for å regne.</p></noscript>
 
-<button type="button" class="hjelp-knapp" id="hjelp-knapp" aria-haspopup="dialog" aria-controls="hjelp"><span aria-hidden="true">?</span> Hjelp</button>
+<button type="button" class="hjelp-knapp" id="hjelp-knapp" aria-haspopup="dialog" aria-controls="hjelp"><span aria-hidden="true">?</span><b class="hj-tekst">Hjelp</b></button>
 <dialog class="panel" id="hjelp" aria-labelledby="hjelp-t">
   <div class="panel-head"><h2 id="hjelp-t">Hjelp</h2><button type="button" class="x-btn" data-lukk aria-label="Lukk hjelpen">×</button></div>
   <div class="panel-body" id="hjelp-logg" aria-live="polite"></div>
-  <div class="panel-fot"><label class="vh" for="hjelp-sp">Skriv spørsmålet ditt</label><input id="hjelp-sp" type="search" autocomplete="off" placeholder="Skriv spørsmålet ditt, for eksempel «DNB»"><button type="button" class="btn" id="hjelp-send">Spør</button></div>
+  <div class="panel-fot"><label class="vh" for="hjelp-sp">Skriv spørsmålet ditt</label><input id="hjelp-sp" type="search" maxlength="300" autocomplete="off" placeholder="Skriv spørsmålet ditt, for eksempel «DNB»"><button type="button" class="btn" id="hjelp-send">Spør</button></div>
   <p class="panel-note">Hjelperen svarer med ferdige svar. Den er ikke en AI, og den sender ingenting.</p>
 </dialog>
 <dialog class="panel" id="steg" aria-labelledby="steg-t">

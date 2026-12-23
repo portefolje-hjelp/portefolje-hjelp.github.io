@@ -9,9 +9,9 @@ const NF0 = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 0 });
 const NF1 = new Intl.NumberFormat("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nfd = d => new Intl.NumberFormat("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d });
 const kr = x => NF0.format(Math.round(x)) + " kr";
-const skr = x => (x >= 0 ? "+" : "−") + kr(Math.abs(x));
+const skr = x => (x > -0.5 ? "+" : "−") + kr(Math.abs(x));
 const pct = (x, d = 0) => nfd(d).format(100 * x) + "\u00a0%";   // hardt mellomrom: tallet og % brytes ikke fra hverandre
-const spct = (x, d = 1) => (x >= 0 ? "+" : "−") + pct(Math.abs(x), d);
+const spct = (x, d = 1) => (x > -0.5 / Math.pow(10, d + 2) ? "+" : "−") + pct(Math.abs(x), d);
 const mpct = (x, d = 1) => (x < 0 && +(100 * Math.abs(x)).toFixed(d) > 0 ? "−" : "") + pct(Math.abs(x), d);   // aldri «−0,0 %»
 const fallPct = x => x >= 0.995 ? pct(Math.min(x, 0.999), 1) : pct(x);   // nesten alt er ikke alt: «99,7 %», ikke «100 %»
 const minFall = x => x < 0.005 ? pct(0) : "−" + fallPct(x);
@@ -347,13 +347,14 @@ function pfStats(game) {
 }
 function pfClear(pre) { for (const x of ["per", "legend", "chart", "keys"]) $("#" + pre + "-" + x).innerHTML = ""; $("#" + pre + "-calc").hidden = true; }
 const gc = x => x >= 0 ? "gain-pos" : "gain-neg";
+const gcKr = x => gc(x > -0.5 ? 0 : x);   // under 50 øre er 0 kr, ikke rødt
 function renderPf(pre, game) {
   const q = pfStats(game), ui = pfUi[pre], run = q.run, v = run.value, n = q.n, id = x => $("#" + pre + "-" + x);
   const pers = PERIODER.filter(p => p[0] === "alt" ? n > 6 : n - 1 > +p[0]); if (!pers.some(p => p[0] === ui.per)) ui.per = "alt";
   const i0 = ui.per === "alt" ? 0 : n - 1 - +ui.per, navn = (PERIODER.find(p => p[0] === ui.per) || [])[2];
   let kr_ = q.ch, pr = q.ch / run.inn;
   if (i0 > 0) { let inn = 0; for (let i = i0 + 1; i < n; i++) inn += q.add.get(run.series[i].t) || 0; kr_ = v - run.series[i0].v - inn; pr = q.i1[n - 1] / q.i1[i0] - 1; }
-  id("head").innerHTML = '<div class="hero-val">' + kr(v) + '</div><p class="pf-ch"><span class="' + gc(kr_) + '" style="color:' + (kr_ >= 0 ? "var(--accent)" : "var(--neg)") + ';font-weight:600">' + skr(kr_) + " (" + spct(pr) + ")</span> <span>" + (i0 > 0 ? navn : "siden " + esc(dateNo(game.start))) + "</span></p>";
+  id("head").innerHTML = '<div class="hero-val">' + kr(v) + '</div><p class="pf-ch"><span class="' + gcKr(kr_) + '" style="color:' + (kr_ > -0.5 ? "var(--accent)" : "var(--neg)") + ';font-weight:600">' + skr(kr_) + " (" + spct(pr) + ")</span> <span>" + (i0 > 0 ? navn : "siden " + esc(dateNo(game.start))) + "</span></p>";
   id("per").innerHTML = pers.length > 1 ? pers.map(p => '<button type="button" data-per="' + p[0] + '" aria-pressed="' + (p[0] === ui.per) + '">' + p[1] + "</button>").join("") : "";
   if (n > 1) {
     const jevn = !q.flows.length && i0 > 0 ? run.series[i0].v / q.obx[i0].v : 1;
@@ -364,7 +365,7 @@ function renderPf(pre, game) {
     drawLines(id("chart"), q.dates.slice(i0), lines, { label: "Verdien av porteføljen over tid", bands: [] }); resizeObs.observe(id("chart"));
   } else { id("legend").innerHTML = ""; id("chart").innerHTML = '<p class="hint">Kursene er fra ' + esc(dateNo(D.dager[D.Nd - 1])) + ". Diagrammet kommer når siden får nyere kurser. Kom tilbake om noen dager.</p>"; }
   const inv = v > 0 ? 1 - run.cash / v : 0;
-  const keys = [["gevinst", "Gevinst", spct(q.ch / run.inn), gc(q.ch)], ["fall", "Største fall", (q.dd.dd > 0.0005 ? "−" : "") + pct(q.dd.dd, 1), ""], ["bors", "Oslo Børs", spct(q.obxV / run.inn - 1), ""], ["inv", "Investert", pct(inv), ""]];
+  const keys = [["gevinst", "Gevinst", spct(q.ch / run.inn), gcKr(q.ch)], ["fall", "Største fall", (q.dd.dd > 0.0005 ? "−" : "") + pct(q.dd.dd, 1), ""], ["bors", "Oslo Børs", spct(q.obxV / run.inn - 1), ""], ["inv", "Investert", pct(inv), ""]];
   id("keys").innerHTML = keys.map(k => '<button type="button" class="key" data-key="' + k[0] + '" aria-pressed="' + (ui.key === k[0]) + '" aria-controls="' + pre + '-calc"><span>' + k[1] + '</span><b class="' + k[3] + '">' + k[2] + "</b><i>" + (ui.key === k[0] ? "Skjul regnestykket" : "Se regnestykket") + "</i></button>").join("");
   let h = "";
   if (ui.key === "gevinst") h = "<h3>Gevinst</h3>" + calcRow("Verdi nå", kr(v)) + calcRow("Minus det som er satt inn", "−" + kr(run.inn)) + calcRow("Gevinst", skr(q.ch), true) + calcRow("Delt på det som er satt inn", spct(q.ch / run.inn)) + "<p>Utbytte er med. Kurtasje og skatt er ikke trukket fra.</p>";
@@ -388,7 +389,7 @@ function holdTable(run, n) {
   let h = '<div class="tbl-wrap"><table class="hold-t"><thead><tr><th>Navn</th><th>Utvikling</th><th>Siste dag</th><th>Verdi</th><th>Gevinst</th><th>Andel</th></tr></thead><tbody>';
   for (const x of hold) {
     const g = x.v - x.inn, d = N > 1 ? M.priceDay(D, x.id, N - 1) / M.priceDay(D, x.id, N - 2) - 1 : NaN;
-    h += "<tr><td>" + esc(nm(x.id)) + "</td><td>" + spark(x.id, n) + '</td><td class="' + (Math.abs(d) < 0.0005 ? "" : gc(d)) + '">' + (isFinite(d) ? (Math.abs(d) < 0.0005 ? pct(0, 1) : spct(d)) : "–") + "</td><td>" + kr(x.v) + '</td><td class="' + gc(g) + '">' + skr(g) + "</td><td>" + pct(x.v / v) + "</td></tr>";
+    h += "<tr><td>" + esc(nm(x.id)) + "</td><td>" + spark(x.id, n) + '</td><td class="' + (Math.abs(d) < 0.0005 ? "" : gc(d)) + '">' + (isFinite(d) ? (Math.abs(d) < 0.0005 ? pct(0, 1) : spct(d)) : "–") + "</td><td>" + kr(x.v) + '</td><td class="' + gcKr(g) + '">' + skr(g) + "</td><td>" + pct(x.v / v) + "</td></tr>";
   }
   h += "<tr><td>På konto</td><td></td><td>–</td><td>" + kr(run.cash) + "</td><td>–</td><td>" + pct(run.cash / v) + "</td></tr></tbody></table></div>";
   return h + '<p class="hint" style="margin-top:10px">Siste dag er ' + esc(dateNo(D.dager[N - 1])) + ". Gevinst er verdien nå minus det som er kjøpt for, etter salg.</p>";
@@ -899,6 +900,18 @@ function holdOptions(sel) {
   }
   return h + '<optgroup label="Annet"><option value="ANNEN"' + (sel === "ANNEN" ? " selected" : "") + ">Annen aksje på Oslo Børs</option></optgroup>";
 }
+// Hvordan du legger inn: bare den måten du velger, vises. Er alt lagt inn, viser siden en kort oppsummering i stedet.
+let leggMate = "", leggLukket = false;
+function leggVis(total, antall) {
+  $("#legg-valg").parentNode.hidden = leggLukket; $("#legg-sum").hidden = !leggLukket;
+  for (const m of ["lim", "fil", "skriv"]) { $("#legg-" + m).hidden = leggLukket || leggMate !== m; $('#legg-valg [data-legg="' + m + '"]').setAttribute("aria-expanded", String(leggMate === m)); }
+  if (total != null) $("#legg-sum-t").innerHTML = "<b>" + kr(total) + "</b>" + (antall ? " i " + antall + (antall === 1 ? " fond eller aksje" : " fond og aksjer") + (Math.max(0, H.cash || 0) + Math.max(0, H.kont || 0) > 0 ? ", med sparekonto" : "") : " på sparekonto") + ".";
+}
+function leggApne(m) { $("#legg-obs").hidden = true; leggMate = m; leggLukket = false; leggVis(); }
+const rolig = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+// Etter at noe er lagt inn: lukk skjemaet og gå til resultatet
+function leggFerdig() { $("#legg-obs").hidden = true; leggMate = ""; leggLukket = true; leggVis(); }
+function tilResultat() { requestAnimationFrame(() => requestAnimationFrame(() => { const t = $("#h-title"), k = t.closest(".card"); if (matchMedia("(max-width:920px)").matches) window.scrollTo(0, Math.max(0, k.getBoundingClientRect().top + scrollY - 70)); else window.scrollTo(0, 0); t.focus({ preventScroll: true }); })); }
 function renderHoldInputs() {
   if (!$("#hold-velg").hidden) velgerApne(false);
   $("#hold-cash").value = tom(H.cash);
@@ -1071,8 +1084,9 @@ function malK(k, ids, amounts, cash, total, naa, type) {
   if (total <= 0 || !maksMemo.mal) { if (k > maksK) return null; const r = malFor(k, ids, amounts, cash, total, naa); if (r.maks == null) r.maksK = maksK; return r; }
   const key = type + k; if (maksMemo.mal.has(key)) return maksMemo.mal.get(key);
   let r = null;
-  if (k === naa.k && (type !== "fond" || k > maksK)) r = malHold(k, ids, amounts, cash, total, naa);   // der du er, kan du alltid bli
-  else if (type === "fond") { if (k <= maksK) { r = k > maksMemo.gammel ? malOpp(k, ids, amounts, cash, total, naa) : null; if (!r) { r = malFor(k, ids, amounts, cash, total, naa); if (r.maks != null) r.maks = Math.min(r.maks, maksK); else r.maksK = maksK; } } }
+  if (k === naa.k && (type !== "fond" || k > maksK || k > maksMemo.gammel)) r = malHold(k, ids, amounts, cash, total, naa);   // der du er, kan du alltid bli
+  else if (type === "fond") { if (k <= maksK) { r = k > naa.k ? malOpp(k, ids, amounts, cash, total, naa) : null;   // opp er det alltid samme plan: kjøp ett bredt fond
+     if (!r) { r = malFor(k, ids, amounts, cash, total, naa); if (r.maks != null) r.maks = Math.min(r.maks, maksK); else r.maksK = maksK; } } }
   else r = malKurv(k, type, ids, amounts, cash, total, naa);
   maksMemo.mal.set(key, r); return r;
 }
@@ -1105,11 +1119,12 @@ const VOL_TAK = 0.45;
 function bransjeTekst(aksjer) {
   const n = new Map(); for (const id of aksjer) { const s = D.A.get(id).sektor || "annet"; n.set(s, (n.get(s) || 0) + 1); }
   const like = [...n].filter(x => x[1] > 1), tall = ["", "én", "to", "tre", "fire", "fem", "seks", "sju"];
-  return !like.length ? "De er i ulike bransjer." : "De fleste er i ulike bransjer, men " + like.map(([s, k]) => (tall[k] || k) + " er innen " + esc(s.toLowerCase())).join(" og ") + ", fordi det ikke fantes nok aksjer i andre bransjer som svinger nok.";
+  if (like.reduce((s, x) => s + x[1], 0) > aksjer.length / 2) return "<b>Merk:</b> " + like.map(([s, k]) => (k === aksjer.length ? "alle" : (tall[k] || k) + " av " + (tall[aksjer.length] || aksjer.length)) + " er innen " + esc(s.toLowerCase())).join(" og ") + ". Går det dårlig for bransjen, merkes det godt.";
+  return !like.length ? "De er i ulike bransjer." : "De fleste er i ulike bransjer, men " + like.map(([s, k]) => (tall[k] || k) + " er innen " + esc(s.toLowerCase())).join(" og ") + ".";
 }
-function lagKurv(type, opp, k, ids, amounts, trinn) {
+function lagKurv(type, opp, k, ids, amounts, trinn, egneAv, andel, nye) {
   const eier = new Set(ids), f = D.N - 1 - 260, risky = ids.map((id, i) => [id, amounts[i]]).filter(x => x[1] > 0), rs = risky.reduce((s, x) => s + x[1], 0);
-  const rr = rs > 0 ? M.mixReturns(D, risky.map(x => x[0]), risky.map(x => x[1] / rs)) : null, n = type === "aksje" ? 7 : 5;
+  /* fast mål (globale aksjer), så valget ikke skifter fra måned til måned */ const rr = M.mixReturns(D, ["GLOBAL"], [1]), n = type === "aksje" ? 7 : 5;
   // Aksjer som har svingt mer enn VOL_TAK i året, foreslår siden aldri
   const kand = assetsOf("aksje").filter(a => !eier.has(a.id) && a.id !== "ANNEN" && !(a.first > f) && papirVol(a.id) <= VOL_TAK).map(a => ({ id: a.id, sektor: a.sektor, vol: papirVol(a.id), korr: rr ? korrMed(a.id, rr) : 0 }));
   let liste;
@@ -1117,11 +1132,15 @@ function lagKurv(type, opp, k, ids, amounts, trinn) {
   if (opp) { const lo = M.RISIKO_GRENSER[k - 2], nok = kand.filter(a => a.vol >= lo * (trinn || 1)).sort((x, y) => x.vol - y.vol); liste = (nok.length >= n ? nok.slice(0, 2 * n) : kand.slice().sort((x, y) => y.vol - x.vol).slice(0, 2 * n)).sort((x, y) => x.korr - y.korr); }
   else liste = kand.slice().sort((x, y) => x.vol - y.vol);
   const valgt = [], sek = new Set();
-  for (const a of liste) if (valgt.length < n && !sek.has(a.sektor)) { valgt.push(a); sek.add(a.sektor); }
-  for (const a of liste) if (valgt.length < n && !valgt.includes(a)) valgt.push(a);
+  if (egneAv > 0) { const lo = opp ? M.RISIKO_GRENSER[k - 2] * trinn : 0, tak = opp ? VOL_TAK : liste.length >= 2 * n ? liste[2 * n - 1].vol : VOL_TAK;
+    risky.filter(([id, v]) => { const x = D.A.get(id); return x.t === "aksje" && id !== "ANNEN" && !(x.first > f) && v / egneAv < AKSJE_MAKS * andel && papirVol(id) >= lo && papirVol(id) <= tak; }).sort((x, y) => y[1] - x[1]).slice(0, n).forEach(([id]) => { const x = D.A.get(id); valgt.push({ id, sektor: x.sektor }); sek.add(x.sektor); });
+    if (!nye && valgt.length < n - 1) return null; }   // for få egne aksjer til å spre pengene: da fylles kurven opp med nye
+  const egne = valgt.length;
+  if (!(egneAv > 0) || nye) for (const a of liste) if (valgt.length < n && !sek.has(a.sektor)) { valgt.push(a); sek.add(a.sektor); }
+  if (!(egneAv > 0) || nye) for (const a of liste) if (valgt.length < n && !valgt.includes(a)) valgt.push(a);
   const fond = type === "begge" ? (opp ? oppFond(ids, amounts) : "RENTE") : null, del = fond ? 0.5 : 1, w = new Map();
   if (fond) w.set(fond, 0.5); for (const a of valgt) w.set(a.id, (w.get(a.id) || 0) + del / valgt.length);
-  return { w, aksjer: valgt.map(a => a.id), fond };
+  return { w, aksjer: valgt.map(a => a.id), fond, egne };
 }
 function kurvPort(X, w, opp, ids, amounts, cash, total) {
   const m = new Map(); ids.forEach((id, i) => m.set(id, (m.get(id) || 0) + amounts[i])); for (const [id, x] of w) m.set(id, (m.get(id) || 0) + X * x);
@@ -1135,18 +1154,40 @@ function malKurv(k, type, ids, amounts, cash, total, naa) {
   if (k > 6 || k === naa.k || total <= 0) return null;
   const opp = k > naa.k;
   // Opp: først de roligste aksjene som holder, så stadig mer svingende, til målet nås
-  for (const trinn of opp ? [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5] : [1]) { const r = malKurv1(k, type, ids, amounts, cash, total, naa, lagKurv(type, opp, k, ids, amounts, trinn), opp); if (r) { r.trinn = trinn; return r; } }
+  // Aksjer du allerede har, fylles opp først, så du ikke får nye selskaper hver måned. Siden prøver flere utvalg av dem
+  // (uten de roligste, uten de største) og tar det som trenger minst nye penger. Går ingen, velges nye aksjer i tillegg.
+  const trinnene = opp ? [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5] : [1], sett = new Set(); let best = null;
+  if (ids.some(id => D.A.get(id).t === "aksje")) for (const nye of [false, true]) {
+    for (const andel of [0.9, 0.5, 0.25]) for (const trinn of trinnene) {
+      const kv = lagKurv(type, opp, k, ids, amounts, trinn, total, andel, nye); if (!kv || !kv.egne) continue;
+      const nk = kv.aksjer.slice().sort().join(); if (sett.has(nk)) continue; sett.add(nk);
+      const r = malKurv1(k, type, ids, amounts, cash, total, naa, kv, opp); if (r) r.vei = opp ? kurvVei(r, ids, amounts, cash, total) : r.N;
+      if (r && (!best || r.vei < best.vei)) { r.trinn = trinn; r.egne = kv.egne; best = r; }
+    }
+    if (best && best.vei <= total) return best;
+  }
+  // Nye aksjer: de roligste som når målet med en overkommelig sum, også om sparekontoen får stå
+  const egen = best; if (egen && !opp) return egen; best = null;
+  for (const trinn of trinnene) { const r = malKurv1(k, type, ids, amounts, cash, total, naa, lagKurv(type, opp, k, ids, amounts, trinn), opp); if (!r) continue; r.trinn = trinn; if (!opp) return r; r.vei = kurvVei(r, ids, amounts, cash, total); if (r.vei <= total) { best = r; break; } if (!best || r.vei < best.vei) best = r; }
+  if (egen && (!best || egen.vei <= 1.5 * best.vei)) return egen;
+  if (best) return best;
   return null;
 }
+// Er det bare en liten sum over bufferen på sparekontoen, lar siden den stå i stedet for å be deg flytte den
+const utenSmaa = (hit, total) => hit.F > 0 && hit.F < Math.max(1000, 0.02 * total) && hit.N >= 100 ? { ...hit, F: 0, N: hit.X + hit.Xc } : hit;
 function malKurv1(k, type, ids, amounts, cash, total, naa, kurv, opp) {
   const G = M.RISIKO_GRENSER, P = X => kurvPort(X, kurv.w, opp, ids, amounts, cash, total);
   const lo = k >= 2 ? G[k - 2] : 0, hi = G[k - 1];
   const ok = (p, marg) => p.k === k && !p.brudd && (opp ? p.vol >= Math.min(lo * marg, (lo + hi) / 2) : p.vol <= Math.max(hi / marg, (lo + hi) / 2));
   // Høyst dobbelt så mye som du eier i dag. Trengs mer, sier siden at det ikke går.
+  // Mangler bufferen, øker behovet litt mens den fylles. Da er grensen lavere, så tallet ikke blir grått etter et par måneder.
+  const mest = opp && cash < 0.08 * total ? 1.6 : 2;
   let hit = null, forrige = null, mal = 1.01;
-  for (const marg of [1.01, 1.002]) { forrige = P(0); for (let x = 0.02; x <= 2.0001; x = x * 1.4 > 2 && x < 2 ? 2 : x * 1.4) { const p = P(x * total); if (ok(p, marg)) { hit = p; break; } forrige = p; } if (hit) { mal = marg; break; } }
+  for (const marg of [1.03, 1.01, 1.002]) { forrige = P(0); for (let x = 0.02; x <= mest + 1e-4; x = x * 1.4 > mest && x < mest ? mest : x * 1.4) { const p = P(x * total); if (ok(p, marg)) { hit = p; break; } forrige = p; } if (hit) { mal = marg; break; } }
   if (!hit) return null;
   let a = forrige.X, b = hit.X; for (let i = 0; i < 18; i++) { const mid = (a + b) / 2, p = P(mid); if (ok(p, mal)) { b = mid; hit = p; } else a = mid; }
+  if (opp && total >= 5000) { const p = P(hit.X + 400); if (p.k === k && !p.brudd) hit = p; }   // litt å gå på, fordi aksjer kjøpes i hele aksjer
+  hit = utenSmaa(hit, total);
   const tgt = new Map([["_KONTO", hit.c / hit.T]]); for (const [id, v] of hit.m) if (v / hit.T > 1e-6) tgt.set(id, v / hit.T);
   return { k, naa, kurv: true, type, opp: false, retning: opp ? "opp" : "ned", bareKonto: hit.X < 100, aksjer: kurv.aksjer, fond: kurv.fond, w: kurv.w, X: hit.X, Xc: hit.Xc, F: hit.F, N: hit.N, a: hit.inv / hit.T, a0: (total - cash) / total, aMax: holdAmax(), tgt, kapp: [], ny: hit.k, vol: hit.vol, Tmal: hit.T };
 }
@@ -1163,14 +1204,15 @@ function oppPort(X, fid, ids, amounts, cash, total) {
 }
 function malOpp(k, ids, amounts, cash, total, naa) {
   if (k > 6 || total <= 0) return null;
-  const G = M.RISIKO_GRENSER, fid = oppFond(ids, amounts), P = X => oppPort(X, fid, ids, amounts, cash, total), lo = G[k - 2], tv = Math.min(lo * 1.01, (lo + G[k - 1]) / 2);
+  const G = M.RISIKO_GRENSER, fid = oppFond(ids, amounts), P = X => oppPort(X, fid, ids, amounts, cash, total), lo = G[k - 2], tv = lo * 1.0003;   // fond kjøpes for små beløp, så siden sikter rett over grensen
   const p0 = P(0); if (p0.vol >= lo) return null;   // allerede høyt nok: den vanlige veien gjelder
   // Svingningen kan først gå ned (fondet sprer risikoen) og så opp. Siden leter derfor trinn for trinn etter første punkt over målet.
   let forrige = p0, hit = null, mal = tv;
   for (let x = 0.02; x <= 60; x *= 1.4) { const p = P(x * total); if (p.vol >= tv && p.k === k) { hit = p; break; } forrige = p; }
-  if (!hit) { mal = lo * 1.002; forrige = p0; for (let x = 0.02; x <= 60; x *= 1.4) { const p = P(x * total); if (p.vol >= mal && p.k === k) { hit = p; break; } forrige = p; } }
+  if (!hit) { mal = lo; forrige = p0; for (let x = 0.02; x <= 60; x *= 1.4) { const p = P(x * total); if (p.vol >= mal && p.k === k) { hit = p; break; } forrige = p; } }
   if (!hit) return null;
   let a = forrige.X, b = hit.X; for (let i = 0; i < 30; i++) { const mid = (a + b) / 2, p = P(mid); if (p.vol >= mal && p.k === k) { b = mid; hit = p; } else a = mid; }
+  hit = utenSmaa(hit, total);
   const tgt = new Map([["_KONTO", hit.c / hit.T]]); for (const [id, v] of hit.m) if (v / hit.T > 1e-6) tgt.set(id, v / hit.T);
   return { k, naa, opp: true, fid, X: hit.X, Xc: hit.Xc, F: hit.F, N: hit.N, a: hit.inv / hit.T, a0: (total - cash) / total, aMax: holdAmax(), tgt, kapp: [], ny: hit.k, vol: hit.vol, Tmal: hit.T };
 }
@@ -1179,6 +1221,16 @@ function malAvk(mal) {
   if (!mal || !mal.tgt) return null; const I = [...mal.tgt.keys()].filter(id => id !== "_KONTO"), cfg = cfgOf();
   if (!I.length) return cfg.rf; const st = M.buildStats(D, I, cfg);
   return I.reduce((s, id, i) => s + mal.tgt.get(id) * st.mu[i], 0) + (mal.tgt.get("_KONTO") || 0) * cfg.rf;
+}
+// Lavere risiko med aksjer, men månedsbeløpet rekker aldri til en hel aksje: da er sparekontoen planen, og rådet sier det
+const MIN_AKSJEDEL = 500;   // under dette i måneden rekker ikke aksjedelen i «Fond og aksjer» til flere selskaper
+function smaaBelop(mal, ids, amounts, cash, total, naa) {
+  if (!mal || !mal.kurv) return mal;
+  const c = H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly) || 0; if (!(c > 0)) return mal;
+  if (mal.ny >= mal.naa.k) { if (!mal.fond || c / 2 >= MIN_AKSJEDEL) return mal; const f = malK(mal.k, ids, amounts, cash, total, naa, "fond"); return f && f.opp ? { ...f, kunFondet: true, mndBelop: c } : mal; }
+  const m = new Map(); ids.forEach((id, i) => m.set(id, (m.get(id) || 0) + amounts[i]));
+  const s = maanedSim(mal, m, cash, total, c, 120, true); if (s.kjopt > 0) return mal;
+  const k = malK(mal.k, ids, amounts, cash, total, naa, "fond"); return k && k.tgt ? { ...k, kunKonto: true, mndBelop: c } : mal;
 }
 function holdMaal(ids, amounts, cash, total, naa) {
   const k = H.risiko; if (!k || total <= 0) return null;
@@ -1242,27 +1294,27 @@ function renderNeste(mal, naa, ids, amounts, total, fSum, sSum, maksK, kj, bar, 
   if (!valgt) li("Velg et tall over. Streken under " + naa.k + " viser hvor du er nå." + (bar.size < 7 ? "<span class=\"gra-tips\"> Grå tall går ikke med «" + KJOP_TYPER[type] + "». Trykk på et grått tall for å se hvorfor.</span>" : ""));
   else if (mal.sju) li("Risiko 7 betyr at verdien svinger mer enn 80 % i året. Det får man nesten bare med noen få svært risikable aksjer, så siden lager ikke et mål for det. Velg 6 eller lavere.");
   else if (mal.opp) {
-    const kjop = Math.round(mal.X / 100) * 100, buf = Math.round(mal.Xc / 100) * 100, fra = Math.floor(mal.F / 100) * 100, nye = Math.round(mal.N / 100) * 100, andel = mal.tgt.get(mal.fid) || 0, c = H.kilde === "konto" ? 0 : (H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly)) || 0;
+    const kjop = kjopKr(mal), buf = Math.round(mal.Xc / 100) * 100, fra = Math.floor(mal.F / 100) * 100, nye = Math.round(mal.N / 100) * 100, andel = mal.tgt.get(mal.fid) || 0, c = H.kilde === "konto" ? 0 : (H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly)) || 0;
     let t = "Du har risiko <b>" + naa.k + "</b> og ønsker <b>" + valgt + "</b>. Blandingen din svinger mindre enn det. Uten å selge noe kommer du dit ved å kjøpe omtrent <b>" + kr(kjop) + "</b> i " + esc(nm(mal.fid)) + (buf >= 100 ? " og sette <b>" + kr(buf) + "</b> på sparekonto som buffer" : "") + "." + (fra >= 100 ? " <b>" + kr(fra) + "</b> av det kan du ta fra sparekontoen" + (nye >= 100 ? ", resten er nye penger" : "") + ", og du har fortsatt minst " + pct(BUFFER) + " der." + (fra > 0.5 * total ? " <b>Har du fortsatt en buffer på 1–3 månedslønner etterpå?</b> Hvis ikke, ta mindre fra sparekontoen." : "") : "") + " Da står rundt <b>" + pct(andel) + "</b> av pengene i fondet" + (ids.includes(mal.fid) ? "" : ", og du får spredning på mange flere selskaper") + ".";
-    if (nye < 100) t += " Det kan du gjøre med en gang." + (fra >= 100 && H.kilde !== "konto" ? ' <button type="button" class="btn-2" data-kilde-bytt="konto" data-kr="' + fra + '">Vis kjøpene fra sparekontoen ↓</button>' : "");
-    else if (c > 0) { const mnd = Math.ceil(nye / c - 1e-9); t += " Med " + kr(c) + " i måneden tar det " + (mnd > 120 ? "<b>mer enn ti år</b>" : "omtrent <b>" + (mnd <= 1 ? "én måned" : mnd < 24 ? mnd + " måneder" : NF1.format(mnd / 12).replace(/,0$/, "") + " år") + "</b>") + "."; }
-    else t += " Skriv inn hvor mye du setter inn i måneden under, så ser du hvor lang tid det tar.";
-    if (nye > total) t += " Det er mye i forhold til det du har. Svingningen din er " + pct(naa.vol, 1) + ", og " + valgt + " begynner på " + pctTrim(M.RISIKO_GRENSER[valgt - 2]) + ". Et bredt fond sprer pengene på mange selskaper, så det trekker svingningen litt ned før den går opp. Derfor trengs mye. " + (valgt - naa.k === 1 && M.RISIKO_GRENSER[valgt - 2] - naa.vol < 0.015 ? "Du ligger nær grensen, så forskjellen mellom " + naa.k + " og " + valgt + " er liten for deg i praksis." : "Raskere går det bare ved å selge noe av det som svinger minst, og det foreslår ikke siden.");
+    if (nye < 100) t += " Det kan du gjøre med en gang."; if (fra >= 100 && H.kilde !== "konto") t += ' <button type="button" class="btn-2" data-kilde-bytt="konto" data-kr="' + fra + '">Vis kjøpene fra sparekontoen ↓</button>';
+    if (nye >= 100) { if (c > 0) { const mnd = nesteMnd(mal, kj, nye, c); t += " Med " + kr(c) + " i måneden tar det " + (mnd > 120 ? "<b>mer enn ti år</b>" : "omtrent <b>" + tidTekst(Math.max(1, mnd), mal.kurv) + "</b>") + "."; }
+    else t += H.kilde === "konto" ? " Velg «Nye penger» under for å se hvor lang tid det tar å spare seg dit." : " Skriv inn hvor mye du setter inn i måneden under, så ser du hvor lang tid det tar."; }
+    if (nye > total) t += " Det er mye i forhold til det du har. Svingningen din er " + pct(naa.vol, 1) + ", og " + valgt + " begynner på " + pctTrim(M.RISIKO_GRENSER[valgt - 2]) + ". Et bredt fond sprer pengene på mange selskaper, så det trekker svingningen litt ned før den går opp. Derfor trengs mye. " + (valgt - naa.k === 1 && M.RISIKO_GRENSER[valgt - 2] - naa.vol < 0.015 ? "Du ligger nær grensen, så forskjellen mellom " + naa.k + " og " + valgt + " er liten for deg i praksis." : "Vil du dit raskere, kan du sette inn mer" + (type !== "aksje" && naaBar(ids, amounts, cash_, total, naa, "aksje").has(valgt) ? ", prøve «Bare aksjer» over" : "") + " eller selge noe av det som svinger minst.");
     if (1 - mal.a0 < BUFFER - 0.005) t += " Du har under " + pct(BUFFER) + " på sparekonto i dag, så de første pengene går dit, før du kjøper fondet.";
     li(t);
   }
-  else if (mal.hold) li("Du har risiko <b>" + naa.k + "</b>, som du ønsker. Fortsetter du å kjøpe i samme forhold som i dag, holder du deg omtrent der." + (1 - mal.a0 < BUFFER - 0.005 ? " Du har under " + pct(BUFFER) + " på sparekonto. Kjøpslisten under fordeler pengene som i dag. Vil du ha en buffer først, sett de første pengene på sparekonto i stedet." : ""));
+  else if (mal.hold) li("Du er der du vil være, på risiko <b>" + naa.k + "</b>. " + (stor0(ids, amounts, total) ? "Ingen aksje bør være over " + pct(AKSJE_MAKS) + ", så nye penger går til det andre. Da blir risikoen litt lavere over tid." : bareFond(mal) && ids.some(id => D.A.get(id).t === "aksje") ? "Nye penger går til fond, for du har valgt «Bare fond». Da holder du deg omtrent der." : "Fortsetter du å kjøpe i samme forhold som i dag, holder du deg omtrent der.") + (1 - mal.a0 < BUFFER - 0.005 ? " Du har under " + pct(BUFFER) + " på sparekonto. Kjøpslisten under fyller opp det først, så du har en buffer." : ""));
   else if (mal.kurv) {
-    const kjop = Math.round(mal.X / 100) * 100, buf = Math.round(mal.Xc / 100) * 100, fra = Math.floor(mal.F / 100) * 100, nye = Math.round(mal.N / 100) * 100, c = H.kilde === "konto" ? 0 : (H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly)) || 0;
-    const navn = mal.aksjer.map(id => esc(nm(id))).join(", ").replace(/, ([^,]*)$/, " og $1"), opp = mal.retning === "opp";
-    let t = "Du har risiko <b>" + naa.k + "</b> og ønsker <b>" + valgt + "</b>. Uten å selge noe kommer du dit ved å kjøpe omtrent <b>" + kr(kjop) + "</b>" + (mal.fond ? ", halvparten i " + esc(nm(mal.fond)) + " og halvparten i aksjer" : " i aksjer") + (buf >= 100 ? ", og sette <b>" + kr(buf) + "</b> på sparekonto som buffer" : "") + "." +
+    const kjop = kjopKr(mal), buf = Math.round(mal.Xc / 100) * 100, fra = Math.floor(mal.F / 100) * 100, nye = Math.round(mal.N / 100) * 100, c = H.kilde === "konto" ? 0 : (H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly)) || 0;
+    const navn = mal.aksjer.map(id => esc(nm(id))).join(", ").replace(/, ([^,]*)$/, " og $1"), opp = mal.retning === "opp", r100 = x => Math.round(x / 100) * 100;
+    let t = "Du har risiko <b>" + naa.k + "</b> og ønsker <b>" + valgt + "</b>. Uten å selge noe kommer du dit ved å kjøpe omtrent <b>" + kr(kjop) + "</b>" + (!mal.fond ? " i aksjer" : mal.planFond == null ? ", halvparten i " + esc(nm(mal.fond)) + " og halvparten i aksjer" : r100(mal.planFond) < 100 ? " i aksjer (du har nok i fond fra før)" : kjop - r100(mal.planFond) < 100 ? " i " + esc(nm(mal.fond)) : ", <b>" + kr(r100(mal.planFond)) + "</b> i " + esc(nm(mal.fond)) + " og resten i aksjer") + (buf >= 100 ? ", og sette <b>" + kr(buf) + "</b> på sparekonto som buffer" : "") + "." +
       (fra >= 100 ? " <b>" + kr(fra) + "</b> av det kan du ta fra sparekontoen" + (nye >= 100 ? ", resten er nye penger" : "") + ", og du har fortsatt minst " + pct(BUFFER) + " der." + (fra > 0.3 * total ? " <b>Har du fortsatt en buffer på 1–3 månedslønner etterpå?</b> Hvis ikke, ta mindre fra sparekontoen." : "") : "");
     if (mal.bareKonto) t = "Du har risiko <b>" + naa.k + "</b> og ønsker <b>" + valgt + "</b>. Det holder å sette omtrent <b>" + kr(buf) + "</b> på sparekonto, så har du " + pct(BUFFER) + " der. Da trenger du ikke kjøpe aksjer for å komme dit.";
     else { const v = mal.aksjer.map(papirVol), vl = Math.min(...v), vh = Math.max(...v);
-      t += " Aksjene siden har valgt" + (!opp ? ", fordi de har svingt minst de siste fem årene" : mal.trinn > 1 ? ". Roligere aksjer holder ikke for å nå målet, så disse svinger ganske mye" : ", fordi de er blant de roligste som svinger nok til målet, og går minst i takt med det du har fra før") + ": <b>" + navn + "</b>. Hver for seg har de svingt rundt " + pctTrim(Math.round(vl * 100) / 100) + (vh - vl > 0.015 ? "–" + pctTrim(Math.round(vh * 100) / 100) : "") + " i året, men blandingen svinger mindre. " + bransjeTekst(mal.aksjer) + " Det er like mye i hver, og ingen får mer enn " + pct(AKSJE_MAKS) + " av pengene.";}
-    if (nye < 100) t += " Det kan du gjøre med en gang." + (fra >= 100 && H.kilde !== "konto" ? ' <button type="button" class="btn-2" data-kilde-bytt="konto" data-kr="' + fra + '">Vis kjøpene fra sparekontoen ↓</button>' : "");
-    else if (c > 0) { const mnd = Math.ceil(nye / c - 1e-9); t += " Med " + kr(c) + " i måneden tar det " + (mnd > 120 ? "<b>mer enn ti år</b>" : "omtrent <b>" + (mnd <= 1 ? "én måned" : mnd < 24 ? mnd + " måneder" : NF1.format(mnd / 12).replace(/,0$/, "") + " år") + "</b>") + "."; }
-    else t += " Skriv inn hvor mye du setter inn i måneden under, så ser du hvor lang tid det tar.";
+      t += (mal.egne ? " Aksjer du har fra før, fylles opp først." : "") + " Aksjene siden har valgt" + (!opp ? ", fordi de har svingt minst de siste fem årene" : mal.trinn > 1 ? ". Roligere aksjer holder ikke for å nå målet, så disse svinger " + (vl >= 0.3 ? "ganske mye" : "litt mer") : ", fordi de er blant de roligste som svinger nok til målet, og går minst i takt med aksjer ellers i verden") + ": <b>" + navn + "</b>. Hver for seg har de svingt rundt " + pctTrim(Math.round(vl * 100) / 100) + (vh - vl > 0.015 ? "–" + pctTrim(Math.round(vh * 100) / 100) : "") + " i året, men blandingen svinger mindre. " + bransjeTekst(mal.aksjer) + " Det er like mye i hver, og ingen får mer enn " + pct(AKSJE_MAKS) + " av pengene.";}
+    if (nye < 100) t += " Det kan du gjøre med en gang."; if (fra >= 100 && H.kilde !== "konto") t += ' <button type="button" class="btn-2" data-kilde-bytt="konto" data-kr="' + fra + '">Vis kjøpene fra sparekontoen ↓</button>';
+    if (nye >= 100) { if (c > 0) { const mnd = nesteMnd(mal, kj, nye, c); t += " Med " + kr(c) + " i måneden tar det " + (mnd > 120 ? "<b>mer enn ti år</b>" : "omtrent <b>" + tidTekst(Math.max(1, mnd), mal.kurv) + "</b>") + "."; }
+    else t += H.kilde === "konto" ? " Velg «Nye penger» under for å se hvor lang tid det tar å spare seg dit." : " Skriv inn hvor mye du setter inn i måneden under, så ser du hvor lang tid det tar."; }
     // Hvilke aksjer det er råd til denne måneden, står i kjøpslisten (den regner med hele aksjer). Kortet sier bare regelen, så de ikke kan si ulikt.
     if (!mal.bareKonto && mal.aksjer.length && c > 0 && nye >= 100 && c * (mal.fond ? 0.5 : 1) / mal.aksjer.length < 1000) t += " Med " + kr(c) + " i måneden blir aksjekjøpene små. Aksjer kjøpes i hele aksjer, og kurtasjen tar en stor del av små kjøp. Kjøpslisten under viser hva du kan kjøpe denne måneden.";
     if (!mal.bareKonto && nye > total) t += " Det er mye i forhold til det du har. En blanding av ulike aksjer svinger mindre enn hver aksje alene, så det trengs mye for å flytte risikoen.";
@@ -1277,13 +1329,15 @@ function renderNeste(mal, naa, ids, amounts, total, fSum, sSum, maksK, kj, bar, 
     const trygt = 1 - mal.a, trygt0 = 1 - mal.a0, diff = Math.round((trygt - trygt0) * total / 100) * 100, kapp = mal.kapp.map(nm).join(", ").replace(/, ([^,]*)$/, " og $1");
     let t = "Du har risiko <b>" + naa.k + "</b>" + (valgt === naa.k ? ", som du ønsker." : " og ønsker <b>" + valgt + "</b>.");
     if (kapp) t += " I målet er " + esc(kapp) + " høyst " + pct(AKSJE_MAKS) + " av pengene, og resten ligger i globalt indeksfond." + (valgt > naa.k ? " Det gjør blandingen roligere, så mer må stå i fond og aksjer for å nå " + valgt + "." : " Det senker risikoen" + (mal.ny !== valgt ? " til <b>" + mal.ny + "</b>." : "."));
-    if (Math.abs(diff) < Math.max(500, 0.01 * total) && !(trygt0 < BUFFER - 0.005 && trygt >= BUFFER - 0.005)) t += " Andelen på sparekonto kan være omtrent som i dag, rundt " + pct(trygt0) + ".";
+    if (mal.trengs) { const c = H.kilde === "konto" ? 0 : (H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly)) || 0, mnd = c > 0 ? nesteMnd({ F: 0 }, kj, mal.trengs, c) : 0;
+      t += " Uten å selge noe kommer du dit ved å sette omtrent <b>" + kr(mal.trengs) + "</b> i nye penger på sparekontoen. Da står <b>" + pct(trygt) + "</b> av pengene der, " + (pct(trygt) === pct(trygt0) ? "omtrent som i dag." : "mot " + pct(trygt0) + " i dag.") + (c > 0 ? " Med " + kr(c) + " i måneden tar det " + (mnd > 120 ? "<b>mer enn ti år</b>" : "omtrent <b>" + tidTekst(Math.max(1, mnd)) + "</b>") + "." : "") + (c > 0 && mnd <= 1 ? "" : ' Raskere er å selge noe. <button type="button" class="btn-2" data-om-gaa="' + valgt + '">Se hva det koster å selge ↓</button>'); }
+    else if (Math.abs(diff) < Math.max(500, 0.01 * total) && !(trygt0 < BUFFER - 0.005 && trygt >= BUFFER - 0.005)) t += " Andelen på sparekonto kan være omtrent som i dag, rundt " + pct(trygt0) + ".";
     else if (diff > 0) t += " Da bør rundt <b>" + pct(trygt) + "</b> stå på sparekonto, mot " + pct(trygt0) + " i dag. Det er omtrent <b>" + kr(diff) + "</b> mer på det trygge." + (kapp ? "" : " Uten å selge kommer du dit bare ved at nye penger går til sparekontoen, og da trengs det mer enn dette." + (kj && kj.anslagVist ? " Se anslaget under kjøpene." : "") + ' Raskere er å selge noe. <button type="button" class="btn-2" data-om-gaa="' + valgt + '">Se hva det koster å selge ↓</button>');
     else t += " Da kan rundt <b>" + pct(mal.a) + "</b> stå i fond og aksjer, mot " + pct(mal.a0) + " i dag. Det er omtrent <b>" + kr(-diff) + "</b> som kan flyttes fra sparekontoen. <b>Har du fortsatt en buffer på 1–3 månedslønner etterpå?</b> Hvis ikke, flytt mindre, eller la sparekontoen her være bufferen din. " + '<button type="button" class="link-btn" data-flytt="' + (-diff) + '">Vis hva du kan kjøpe for ' + kr(-diff) + "</button>" + (mal.iBuffer ? " Mer enn det foreslår ikke siden: minst " + pct(BUFFER) + " skal stå på sparekonto som buffer." : "");
     const stMax = mal.kapp.map(id => { const i = ids.indexOf(id); return i < 0 ? 0 : amounts[i] / total; }).reduce((x, y) => Math.max(x, y), 0);
     const overEtter = id => !(kj && !kj.fraKonto) || kj.stopp.includes(id);
     if (kapp && stMax > AKSJE_MAKS + 0.005) { const st = stMax;
-      t += mal.kapp.some(overEtter) ? " <b>Aksjen er det som tar tid:</b> " + (mal.kapp.length > 1 ? "den største er " : "den er ") + pct(st, st < AKSJE_MAKS + 0.02 ? 1 : 0) + " av pengene i dag, mot høyst " + pct(AKSJE_MAKS) + " i målet. Uten å selge kommer du dit bare ved at nye penger går til andre deler." + (kj && kj.anslagVist ? " Se anslaget under kjøpene." : "")
+      t += mal.kapp.some(overEtter) ? " <b>Du har mye i én aksje:</b> " + (mal.kapp.length > 1 ? "den største er " : "den er ") + pct(st, st < AKSJE_MAKS + 0.02 ? 1 : 0) + " av pengene i dag, mot høyst " + pct(AKSJE_MAKS) + " i målet. Uten å selge kommer du dit bare ved at nye penger går til andre deler." + (kj && kj.anslagVist ? " Se anslaget under kjøpene." : "")
         : " Aksjen er " + pct(st, 1) + " av pengene i dag, men kommer under " + pct(AKSJE_MAKS) + " med pengene du setter inn nå."; }
     if (trygt0 < BUFFER - 0.005 && diff > 0) t += " Du har under " + pct(BUFFER) + " på sparekonto i dag, så bufferen fylles først.";
     li(t);
@@ -1291,13 +1345,64 @@ function renderNeste(mal, naa, ids, amounts, total, fSum, sSum, maksK, kj, bar, 
   if (valgt && avk.has(valgt) && !(mal && mal.kurv && mal.retning === "opp" && /Merk:/.test(steg.join("")))) { const lav = [...avk].filter(([j, r]) => j < valgt && r >= avk.get(valgt) - 0.0005).sort((x, y) => y[1] - x[1])[0];
     if (lav) li("<b>Merk:</b> risiko " + lav[0] + " har gitt like mye eller mer i snitt (" + pct(lav[1], 1) + ") som " + valgt + " (" + pct(avk.get(valgt), 1) + "). Mer svingning gir altså ikke mer avkastning her, så et lavere tall kan være like bra."); }
   const stor = ids.map((id, i) => [id, amounts[i] / total]).filter(x => D.A.get(x[0]).t === "aksje" && x[1] > AKSJE_MAKS + 0.005).sort((x, y) => y[1] - x[1]);
-  for (const [id, x] of stor) li(esc(nm(id)) + " er <b>" + pct(x, x < AKSJE_MAKS + 0.02 ? 1 : 0) + "</b> av pengene. Går det dårlig med det ene selskapet, merkes det godt. " + (kj && !kj.fraKonto && !kj.stopp.includes(id) ? "Med pengene du setter inn nå kommer den under " + pct(AKSJE_MAKS) + ", så den kan få litt av beløpet." : "Siden foreslår ikke å kjøpe mer av den så lenge den er over " + pct(AKSJE_MAKS) + "."));
+  for (const [id, x] of stor) li(esc(nm(id)) + " er <b>" + pct(x, x < AKSJE_MAKS + 0.02 ? 1 : 0) + "</b> av pengene. Går det dårlig med det ene selskapet, merkes det godt. " + (kj && !kj.fraKonto && !kj.stopp.includes(id) ? "Med pengene du setter inn nå kommer den under " + pct(AKSJE_MAKS) + (kj.kanFaa(id) ? ", så den kan få litt av beløpet." : ".") : "Siden foreslår ikke å kjøpe mer av den så lenge den er over " + pct(AKSJE_MAKS) + "."));
   if (fSum === 0 && sSum > 0) li("Du har ingen brede indeksfond. Et globalt indeksfond sprer pengene på tusenvis av selskaper i mange land.");
   const no = ids.reduce((s, id, i) => s + (D.A.get(id).t === "aksje" || id === "NORGE" ? amounts[i] : 0), 0), inv = ids.reduce((s, id, i) => s + (D.A.get(id).t === "rente" ? 0 : amounts[i]), 0);
   if (inv > 0 && no / inv > 0.5) li("Omtrent <b>" + pct(no / inv) + "</b> av fond- og aksjepengene er i Norge. Går det dårlig her hjemme, kan det meste falle samtidig.");
-  if (valgt && mal && mal.tgt) li(kj && kj.iMal ? "Du er der du vil være. Under står hvordan du kan fordele det du setter inn, så du holder deg der." : "Under står hva du kan kjøpe for å komme nærmere. Siden selger ingenting for deg.");
-  $("#h-steg").innerHTML = '<ol class="steg' + (steg.length === 1 ? " en" : "") + '">' + steg.join("") + "</ol>";
+  if (valgt && mal && mal.tgt && !mal.hold) li((kj && kj.iMal) || (valgt === naa.k && !mal.kapp.length) ? "Under står hvordan du kan fordele det du setter inn, så du holder deg der." : "Under står hva du kan kjøpe for å komme nærmere. Siden selger ingenting for deg.");
+  const liste = '<ol class="steg' + (steg.length === 1 ? " en" : "") + '">' + steg.join("") + "</ol>", kort = nesteKort(mal, naa, ids, amounts, total, kj, stor, steg.join(""));
+  const apen = !!$("#h-steg .hvorfor[open]");
+  $("#h-steg").innerHTML = kort ? kort + '<details class="more hvorfor"' + (apen ? " open" : "") + "><summary>Hvorfor?</summary>" + liste + "</details>" : liste;
+  // Knappene i forklaringen skal synes uten å åpne den
+  if (kort) { const kn = $("#h-steg .raad-knapper"); $("#h-steg").querySelectorAll(".hvorfor button").forEach(b => kn.append(b)); if (!kn.children.length) kn.remove(); }
+  $("#h-kjop-del").hidden = !(valgt && mal && mal.tgt);
+  { const na = avk.get(naa.k); $("#h-avk-forklar").textContent = avk.size ? "Prosenten er et regneeksempel for hvert år fremover. Avkastningen lenger opp er det fordelingen din har gitt til nå" + (na != null ? ", så den er ikke lik de " + pct(na, 1) + " under " + naa.k : "") + "." : ""; }
   $("#h-steg").dataset.ny = mal && mal.ny ? mal.ny : "";   // risikotallet målet faktisk gir (brukes av testen)
+}
+
+// Det viktigste i rådet: hva, hvor mye og hvor lang tid. Resten står under «Hvorfor?».
+// Kjøpsbeløpet i kortet. Betales alt fra sparekontoen, er det samme avrundede tall som det du tar derfra.
+const cashAndel = (amounts, total) => total - amounts.reduce((x, y) => x + y, 0) > Math.max(...amounts);
+// Uten penger fra sparekontoen er tiden den samme som i kjøpslisten
+const nesteMnd = (mal, kj, nye, c) => kj && kj.naadd ? 1 : kj && kj.mnd > 0 && isFinite(kj.mnd) ? (mal.F < 100 ? kj.mnd : Math.min(kj.mnd, kj.mndF > 0 && isFinite(kj.mndF) ? kj.mndF : Math.ceil(nye / c - 1e-9))) : Math.ceil(nye / c - 1e-9);   // å ta noe fra sparekontoen gjør det aldri tregere
+// Med aksjer kan hele aksjer flytte målet et par måneder, så fra fire måneder vises et spenn også der
+const tidTekst = (m, aksjer) => aksjer && m >= 4 && m < 12 ? (m - 1) + "–" + (m + 2) + " måneder" : m < 12 ? (m === 1 ? "én måned" : m + " måneder") : aarSpenn(m);
+// Lang tid er usikker (hele aksjer, og blandingen endrer seg underveis), så fra ett år og oppover vises et spenn
+const aarSpenn = m => Math.max(1, Math.floor(m * 0.75 / 12)) + "–" + Math.ceil(m * 1.3 / 12) + " år";
+function kjopKr(mal) { const fra = Math.floor(mal.F / 100) * 100; return mal.N < 50 && fra >= 100 ? fra : Math.round(mal.X / 100) * 100; }
+function nesteKort(mal, naa, ids, amounts, total, kj, stor, tekst) {
+  if (!H.risiko || !mal || !mal.tgt) return "";
+  const r100 = x => Math.round(x / 100) * 100, rad = [], obs = [], maal = H.risiko, r = (t, v) => rad.push("<div><dt>" + t + "</dt><dd>" + v + "</dd></div>");
+  let tittel = "Slik kommer du til risiko " + maal;
+  if (mal.hold) { const lite = 1 - mal.a0 < BUFFER - 0.005, over = stor.length; tittel = "Du er der du vil være"; r("Nye penger", lite ? "Til sparekontoen først" : over >= ids.length && over && !bareFond(mal) ? "Til sparekontoen" : bareFond(mal) && ids.some(id => D.A.get(id).t === "aksje") ? "Til fond og sparekonto" : over ? "Til resten, ikke mer av " + esc(stor.map(x => nm(x[0])).join(", ").replace(/, ([^,]*)$/, " eller $1")) : ids.length ? "Som i dag, mest til " + (cashAndel(amounts, total) ? "sparekontoen" : esc(nm(ids[amounts.indexOf(Math.max(...amounts))]))) : "Til sparekontoen"); if (lite) obs.push("Du har under " + pct(BUFFER) + " på sparekonto. Det er lurt å ha en buffer."); if (kjopType() !== "fond") obs.push("Du har alt risikoen du valgte, så siden velger ikke nye aksjer. Den fortsetter med det du eier."); }
+  else if (mal.opp || mal.kurv) {
+    const buf = r100(mal.Xc), fra = Math.floor(mal.F / 100) * 100, nye = r100(mal.N), c = H.kilde === "konto" ? 0 : (H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly)) || 0;
+    if (buf >= 100) r("Sett på sparekonto", kr(buf));
+    if (!mal.bareKonto) {
+      const x = kjopKr(mal);
+      if (mal.opp) r("Kjøp " + esc(nm(mal.fid)), kr(x));
+      else { const fd = !mal.fond ? 0 : mal.planFond != null ? Math.min(x, r100(mal.planFond)) : r100(x / 2); if (fd >= 100) r("Kjøp " + esc(nm(mal.fond)), kr(fd)); if (x - fd >= 100) r("Kjøp aksjer (" + mal.aksjer.length + " selskaper)", kr(x - fd)); }
+      if (fra >= 100) r("Av dette kan du ta fra sparekontoen", kr(fra));
+    }
+    const mnd = c > 0 ? nesteMnd(mal, kj, nye, c) : 0;
+    r("Tid", H.kilde === "konto" && kj ? (kj.etter === mal.ny ? "Med en gang, med flyttingen under" : "Flyttingen under er ikke nok alene") : H.kilde === "konto" && H.flytt > 0 ? "Velg «Nye penger» under" : nye < 100 ? "Med en gang" : !(c > 0) ? "Skriv beløpet ditt under" : (mnd > 120 ? "Mer enn ti år" : "Omtrent " + tidTekst(Math.max(1, mnd), mal.kurv)) + " med " + kr(c) + " i måneden");
+    if (nye > total) obs.push("Det er mye i forhold til det du har. Du kan også bli på risiko " + naa.k + ".");
+    if (fra > (mal.opp ? 0.5 : 0.3) * total) obs.push("Pass på at du fortsatt har 1–3 månedslønner i buffer etterpå.");
+    if (mal.kunFondet) obs.push("Med " + kr(mal.mndBelop) + " i måneden blir aksjedelen for liten til å spre på flere selskaper. Derfor foreslår siden bare fondet.");
+    if (mal.kurv && !mal.bareKonto) obs.push("Dette er regning ut fra historien, ikke et råd om akkurat disse selskapene. Hver aksje kan falle mye.");
+  } else {
+    const t = 1 - mal.a, t0 = 1 - mal.a0, diff = r100((t - t0) * total), likt = !mal.trengs && Math.abs(diff) < Math.max(500, 0.01 * total) && !(t0 < BUFFER - 0.005 && t >= BUFFER - 0.005);
+    if (maal === naa.k) tittel = mal.kapp.length ? "Du er på risiko " + maal + ". Slik sprer du pengene bedre" : likt ? "Du er der du vil være" : "Du er på risiko " + maal + (diff > 0 ? ". Det som mangler, er en buffer" : "");
+    if (mal.kunKonto) obs.push("Med " + kr(mal.mndBelop) + " i måneden rekker det ikke til hele aksjer i alle selskapene. Sparekontoen er også den raskeste veien ned.");
+    if (likt) { r("På sparekonto", "Som i dag, rundt " + pct(t0)); if (mal.ny < naa.k && bareFond(mal)) r("Uten å selge", "Sett nye penger på sparekontoen"); }
+    else if (mal.trengs) { const c = H.kilde === "konto" ? 0 : (H.mnd != null ? H.mnd : Math.round(lastMonthly != null ? lastMonthly : S.monthly)) || 0, mnd = c > 0 ? nesteMnd({ F: 0 }, kj, mal.trengs, c) : 0;
+      r("Sett på sparekonto", kr(mal.trengs)); r("Andel på sparekonto", (pct(t0) === pct(t) ? "Omtrent " + pct(t) + ", som i dag" : pct(t0) + " → " + pct(t))); r("Tid", H.kilde === "konto" ? "Velg «Nye penger» under" : !(c > 0) ? "Skriv beløpet ditt under" : (mnd > 120 ? "Mer enn ti år" : "Omtrent " + tidTekst(Math.max(1, mnd))) + " med " + kr(c) + " i måneden"); }
+    else { r("På sparekonto i dag", pct(t0)); r("På sparekonto i målet", pct(t)); if (diff > 0) r("Uten å selge", "Sett nye penger på sparekontoen"); else { r("Kan flyttes fra sparekontoen", kr(-diff)); obs.push("Pass på at du fortsatt har 1–3 månedslønner i buffer etterpå."); } }
+    if (mal.kapp.length) r("Høyst " + pct(AKSJE_MAKS) + " i én aksje", esc(mal.kapp.map(nm).join(", ").replace(/, ([^,]*)$/, " og $1")) + " er over i dag");
+  }
+  if (!mal.kapp.length) if (stor.length) obs.push(stor.map(([id, x]) => esc(nm(id)) + " (" + pct(x, x < AKSJE_MAKS + 0.02 ? 1 : 0) + ")").join(", ").replace(/, ([^,]*)$/, " og $1") + (stor.length === 1 ? " er en stor del" : " er store deler") + " av pengene. Går det dårlig med ett selskap, merkes det godt.");
+  if (/Merk:/.test(tekst)) obs.push("Mer risiko gir ikke mer avkastning her. Et lavere tall kan være like bra.");
+  return '<div class="raad"><h3>' + tittel + "</h3><dl>" + rad.join("") + "</dl>" + obs.map(o => '<p class="raad-obs">' + o + "</p>").join("") + '<div class="raad-knapper"></div></div>';
 }
 
 // «Se regnestykket» i «Hva bør du gjøre videre?»: de samme tallene som siden bruker, med det du eier
@@ -1307,26 +1412,27 @@ function renderNesteCalc(mal, naa, kj) {
   box.hidden = false;
   const G = M.RISIKO_GRENSER, k = mal.ny, band = k === 1 ? "under " + pctTrim(G[0]) : k === 7 ? "over " + pctTrim(G[5]) : "mellom " + pctTrim(G[k - 2]) + " og " + pctTrim(G[k - 1]);
   const navn = id => id === "_KONTO" ? kontoNavn() : esc(nm(id)), keys = kj.keys.slice().sort((x, y) => (x === "_KONTO" ? -1 : y === "_KONTO" ? 1 : (kj.tgt.get(y) || 0) - (kj.tgt.get(x) || 0)));
+  const altKonto = !kj.fraKonto && !kj.ett && kj.forst < kj.c - 0.5 && kj.rund[kj.keys.indexOf("_KONTO")] >= kj.c - 10;
   const kapp = mal.kapp.map(id => esc(nm(id))).join(", ").replace(/, ([^,]*)$/, " og $1");
   let h = "<h3>1. Risikoen din nå</h3>" + calcRow("Svingning per år med det du eier", pct(naa.vol, 1)) + calcRow("Det gir risikotall", naa.k + " av 7", true);
-  h += "<h3 style=\"margin-top:14px\">2. Målet</h3><p>" + (mal.hold ? "Du er allerede på risiko " + k + ", så målet er fordelingen du har i dag.</p>" : "") + (mal.opp || mal.kurv ? "Alt du eier, står som i dag. Siden prøver ulike beløp i " + (mal.opp ? esc(nm(mal.fid)) : (mal.fond ? esc(nm(mal.fond)) + " og " : "") + "aksjene " + mal.aksjer.map(id => esc(nm(id))).join(", ").replace(/, ([^,]*)$/, " og $1")) + " til svingningen havner " + band + ". Det er grensene for risiko " + k + ". Siden velger det minste beløpet som gir tallet, og legger seg litt innenfor grensen så tallet holder seg. Fondet betales først med det som står på sparekonto over " + pct(BUFFER) + ", så med nye penger. Uten å selge trengs omtrent " + kr(Math.round(mal.X / 100) * 100) + " i fondet" + (mal.Xc >= 100 ? " og " + kr(Math.round(mal.Xc / 100) * 100) + " mer på sparekonto" : "") + (mal.F >= 100 ? ", hvorav " + kr(Math.round(mal.F / 100) * 100) + " flyttes fra sparekontoen" : "") + ". Nye penger til sammen: " + kr(Math.round(mal.N / 100) * 100) + ", og totalen blir " + kr(Math.round(mal.Tmal / 100) * 100) + ".</p>" + '<table class="tb-n"><thead><tr><th>Del</th><th>I dag</th><th>I målet</th></tr></thead><tbody>' +
+  h += "<h3 style=\"margin-top:14px\">2. Målet</h3><p>" + (mal.hold ? "Du er allerede på risiko " + k + ", så målet er fordelingen du har i dag" + (mal.a0 > 1 - BUFFER + 1e-9 ? ", men med " + pct(BUFFER) + " på sparekonto" : "") + ".</p>" : "") + (mal.opp || mal.kurv ? "Alt du eier, står som i dag. Siden prøver ulike beløp i " + (mal.opp ? esc(nm(mal.fid)) : (mal.fond ? esc(nm(mal.fond)) + " og " : "") + "aksjene " + mal.aksjer.map(id => esc(nm(id))).join(", ").replace(/, ([^,]*)$/, " og $1")) + " til svingningen havner " + band + ". Det er grensene for risiko " + k + ". Siden velger det minste beløpet som gir tallet, og legger seg litt innenfor grensen så tallet holder seg. " + (mal.plan ? "Beløpene under følger kjøpslisten måned for måned, som fyller det som mangler mest først. " : "") + (mal.opp ? "Fondet" : "Kjøpene") + " betales først med det som står på sparekonto over " + pct(BUFFER) + ", så med nye penger. Uten å selge trengs omtrent " + kr(kjopKr(mal)) + (mal.opp ? " i fondet" : mal.fond ? " i fondet og aksjene" : " i aksjene") + (mal.Xc >= 100 ? " og " + kr(Math.round(mal.Xc / 100) * 100) + " mer på sparekonto" : "") + (mal.F >= 100 ? ", hvorav " + kr(Math.floor(mal.F / 100) * 100) + " flyttes fra sparekontoen" : "") + ". Nye penger til sammen: " + kr(Math.round(mal.N / 100) * 100) + ", og totalen blir " + kr(Math.round(mal.Tmal / 100) * 100) + ".</p>" + '<table class="tb-n"><thead><tr><th>Del</th><th>I dag</th><th>I målet</th></tr></thead><tbody>' +
     keys.map(id => "<tr><td>" + navn(id) + "</td><td>" + pct((kj.have.get(id) || 0) / kj.total, 1) + "</td><td>" + pct(kj.tgt.get(id) || 0, 1) + "</td></tr>").join("") + "</tbody></table>" +
     calcRow("I fond og aksjer: i dag → i målet", pct(mal.a0) + " → " + pct(mal.a)) + calcRow("Svingning per år med målet", pct(mal.vol, 1)) + calcRow("Det gir risikotall", k + " av 7", true) : "") + (mal.opp || mal.kurv || mal.hold ? "" : (kapp ? "Fondene og aksjene dine beholdes, men " + kapp + " er satt ned til " + pct(AKSJE_MAKS) + " av pengene, og resten er lagt i globalt indeksfond." : "Fondene og aksjene dine beholdes i samme forhold.") +
-    " Så prøver siden ulike andeler på sparekonto til svingningen havner " + band + ". Det er grensene for risiko " + k + ". Siden velger den andelen som gir minst endring fra i dag, og legger seg litt innenfor grensen så tallet holder seg. Den tar aldri sparekontoen under " + pct(BUFFER) + " av pengene.</p>" +
+    " Så prøver siden ulike andeler på sparekonto til svingningen havner " + band + ". Det er grensene for risiko " + k + ". " + (mal.trengs ? "Uten å selge trengs omtrent " + kr(mal.trengs) + " i nye penger på sparekontoen. Det er det minste beløpet som gir tallet." : "Siden velger den andelen som gir minst endring fra i dag, og legger seg litt innenfor grensen så tallet holder seg.") + " Den tar aldri sparekontoen under " + pct(BUFFER) + " av pengene.</p>" +
     '<table class="tb-n"><thead><tr><th>Del</th><th>I dag</th><th>I målet</th></tr></thead><tbody>' +
     keys.map(id => "<tr><td>" + navn(id) + "</td><td>" + pct((kj.have.get(id) || 0) / kj.total, 1) + "</td><td>" + pct(kj.tgt.get(id) || 0, 1) + "</td></tr>").join("") + "</tbody></table>" +
     calcRow("I fond og aksjer: i dag → i målet", pct(mal.a0) + " → " + pct(mal.a)) + calcRow("Svingning per år med målet", pct(mal.vol, 1)) + calcRow("Det gir risikotall", k + " av 7", true));
   { const r = malAvk(mal); if (r != null) h += calcRow("Avkastning i snitt per år med målet (regneeksempel, før skatt)", pct(r, 1)); }
-  h += "<h3 style=\"margin-top:14px\">3. Denne måneden</h3><p>Du har " + kr(kj.total) + (kj.fraKonto ? " og flytter " + kr(kj.c) + " fra sparekontoen, så totalen er fortsatt " + kr(kj.T) + "." : " og setter inn " + kr(kj.c) + ", til sammen " + kr(kj.T) + ".") + " For hver del regner siden: målet × " + kr(kj.T) + " minus det du har. Blir det mindre enn 0 kr, regnes det som 0 kr, for siden selger ikke.</p>" +
+  h += "<h3 style=\"margin-top:14px\">3. Denne måneden</h3><p>Du har " + kr(kj.total) + (kj.fraKonto ? " og flytter " + kr(kj.c) + " fra sparekontoen, så totalen er fortsatt " + kr(kj.T) + "." : " og setter inn " + kr(kj.c) + ", til sammen " + kr(kj.T) + ".") + " " + (mal.kurv || mal.opp || bareFond(mal) ? "Bare det siden har valgt for nye penger, og sparekontoen, får mer. " : "") + "For hver del regner siden: målet × " + kr(kj.T) + " minus det du har. Blir det mindre enn 0 kr, regnes det som 0 kr, for siden selger ikke.</p>" +
     '<p class="dra-hint">Dra tabellen sidelengs for å se alle kolonnene.</p><div class="tbl-wrap"><table class="tb-n"><thead><tr><th>Del</th><th>Målet × ' + kr(kj.T) + '</th><th>Har</th><th>Mangler</th><th>Kjøp</th></tr></thead><tbody>' +
     keys.map(id => { const i = kj.keys.indexOf(id); return "<tr><td>" + navn(id) + "</td><td>" + kr((kj.tgt.get(id) || 0) * kj.T) + "</td><td>" + kr(kj.have.get(id) || 0) + "</td><td>" + (kj.fraKonto && id === "_KONTO" ? "–" : kr(kj.def[i])) + "</td><td>" + (kj.fraKonto && id === "_KONTO" ? "−" + kr(Math.round(kj.c / 10) * 10) : kr(kj.rund[i])) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
     calcRow("Mangler til sammen", kr(kj.sd)) + calcRow(kj.fraKonto ? "Du flytter fra sparekontoen" : "Du setter inn", kr(kj.c), true) +
-    "<p>" + (kj.forst > 0 ? (kj.forst >= kj.c - 0.5 ? "Hele beløpet går til sparekontoen, fordi den er under " + pct(BUFFER) + " av pengene. " : "Først går " + kr(kj.forst) + " til sparekontoen, så den kommer opp til " + pct(BUFFER) + ". Resten fordeles på de andre delene. ") : "") + (kj.fraKonto ? "Pengene tas fra sparekontoen og deles mellom delene som mangler, etter hvor mye hver mangler." : kj.forst >= kj.c - 0.5 ? "" : kj.iMal ? "Du står allerede omtrent som målet, så hver del får sin andel av beløpet." : Math.abs(kj.sd - kj.c) < Math.max(1, 0.02 * kj.c) ? "Beløpet dekker omtrent akkurat det som mangler."
+    "<p>" + (altKonto ? kj.keys.some((id, i) => id !== "_KONTO" && kj.def[i] >= 1) ? (kj.forst > 0 ? "Først går " + kr(kj.forst) + " til sparekontoen, som er under " + pct(BUFFER) + " av pengene. Resten er for lite til en hel aksje, så det går også dit." : "Beløpet er for lite til hele aksjer nå, så alt går til sparekontoen denne måneden.") + " Neste måned regner siden på nytt." : "Hele beløpet går til sparekontoen" + (kj.forst > 0 ? ". Den er under " + pct(BUFFER) + " av pengene, og" : ", for") + " ingen av de andre delene skal ha mer nå." : (kj.forst > 0 && kj.ett !== "_KONTO" ? (kj.forst >= kj.c - 0.5 ? "Hele beløpet går til sparekontoen, fordi den er under " + pct(BUFFER) + " av pengene. " : "Først går " + kr(kj.forst) + " til sparekontoen, så den kommer opp til " + pct(BUFFER) + (kj.ett || kj.reserve ? ". " : ". Resten fordeles på de andre delene. ")) : "") + (kj.fraKonto ? "Pengene tas fra sparekontoen og deles mellom delene som mangler, etter hvor mye hver mangler." : kj.forst >= kj.c - 0.5 && kj.ett !== "_KONTO" ? "" : kj.ett ? (kj.ett === "_KONTO" ? "Risikoen skal ned, så hele beløpet går til sparekontoen. Det går raskest uten å selge." : (kj.forst > 0 ? "Resten går til " : "Hele beløpet går til ") + esc(nm(kj.ett)) + ". Det går raskest uten å selge.") : kj.iMal ? "Du står allerede omtrent som målet, så hver del får sin andel av beløpet." : Math.abs(kj.sd - kj.c) < Math.max(1, 0.02 * kj.c) ? "Beløpet dekker omtrent akkurat det som mangler."
       : kj.sd > kj.c ? (kj.def.filter(d => d > 0.5).length > 1 ? "Det mangler mer enn du setter inn, så beløpet deles etter hvor mye hver del mangler. Den som mangler dobbelt så mye, får dobbelt så mye." : "Det mangler mer enn du setter inn, så hele beløpet går til den ene delen som mangler.")
-      : "Du setter inn mer enn det som mangler. Hver del får det den mangler, og resten deles slik målet er fordelt.") +
+      : "Du setter inn mer enn det som mangler. Hver del får det den mangler, og resten deles slik målet er fordelt.")) + (kj.reserve ? " Du eier ingen fond, så det som skal til fond, går til " + esc(nm("GLOBAL")) + "." : "") +
     (kj.fraKonto ? "" : " Kortet over regner uten beløpet du setter inn nå. Derfor kan tallet der være litt annerledes enn «Mangler til sammen».") +
     (kj.stopp.length ? " " + kj.stopp.map(id => esc(nm(id))).join(" og ") + " er allerede over " + pct(AKSJE_MAKS) + " av pengene og får ingenting." : "") +
-    (kj.pool > 0 ? " Beløp som er for lite til én hel aksje, er flyttet til et fond." : "") + " Tallene er rundet av.</p>";
+    (kj.pool > 0 && !altKonto ? " Beløp som er for lite til én hel aksje, " + (kj.igjen ? "blir stående på sparekontoen." : "er lagt i " + kj.poolNavn + ".") : "") + " Tallene er rundet av.</p>";
   el.innerHTML = h;
 }
 let sisteIds = null, muEndret = null;   // fondene og aksjene ved forrige tegning: endres de, må risikoen velges på nytt
@@ -1336,11 +1442,11 @@ function renderHold() {
   const cash = Math.max(0, H.cash || 0) + Math.max(0, H.kont || 0), ids = [...rowsIn.keys()], amounts = ids.map(id => rowsIn.get(id));
   { const key = ids.slice().sort().join(","); if (sisteIds != null && key !== sisteIds) { H.risiko = null; H.kilde = "ny"; $("#h-velg-msg").hidden = true; } sisteIds = key; }
   const risky = amounts.reduce((a, b) => a + b, 0), total = cash + risky;
-  const title = $("#h-title"), sum = $("#h-summary"), pill = $("#h-profile"); $("#hold-results").classList.toggle("tom", total <= 0);
+  const title = $("#h-title"), sum = $("#h-summary"), pill = $("#h-profile"); $("#hold-results").classList.toggle("tom", total <= 0); if (total <= 0) leggLukket = false; leggVis(total, H.rows.reduce((s, r) => s + (r.kr > 0 && D.A.has(r.id) ? Math.max(1, (r.fond || []).length) : 0), 0));
   if (total <= 0) {
     if (!H.rows.length) res = null;   // alle radene er slettet: resultatet hører til filene, ikke til det du skriver inn nå
-    title.textContent = "Legg inn det du eier"; pill.hidden = true; $("#hold-kort").hidden = true; renderBuy(0, new Map(), 0, null); $("#h-velg").innerHTML = $("#h-steg").innerHTML = ""; renderNesteCalc(null);
-    sum.innerHTML = '<p class="empty">Skriv inn beløpet på sparekonto og fondene eller aksjene du eier, så ser du risikoen og hvordan den kan bli bedre.</p>';
+    title.textContent = "Her kommer resultatet"; pill.hidden = true; $("#h-kjop-del").hidden = true; $("#h-avk-forklar").textContent = ""; $("#hold-kort").hidden = true; renderBuy(0, new Map(), 0, null); $("#h-velg").innerHTML = $("#h-steg").innerHTML = ""; renderNesteCalc(null);
+    sum.innerHTML = '<p class="empty">Legg inn det du eier, så ser du risikoen og hva du kan gjøre videre.</p>';
     hjNaa = null; $("#h-rc").innerHTML = $("#h-risk").innerHTML = ""; $("#h-crisis").innerHTML = ""; $("#h-crisis-lede").textContent = ""; $("#h-land").hidden = $("#h-tall").hidden = true; $("#h-tall-ut").innerHTML = $("#h-land-ut").innerHTML = ""; holdFilm([]); renderRes(); return;
   }
   renderRes();
@@ -1365,9 +1471,24 @@ function renderHold() {
   const naa = renderRisiko($("#h-risk"), idx, ids, "Det du eier", { kontant: cash > 0 });
   const sumT = t => ids.reduce((s, id, i) => s + (D.A.get(id).t === t ? amounts[i] : 0), 0);
   const fSum = sumT("fond"), bSum = sumT("rente"), sSum = risky - fSum - bSum;
-  const mal = holdMaal(ids, amounts, cash, total, naa);
+  const mal0 = smaaBelop(holdMaal(ids, amounts, cash, total, naa), ids, amounts, cash, total, naa), mal = mal0 ? { ...mal0 } : mal0;
+  // Mangler det under 100 kr, rundes det opp til 100, så siden ikke ber noen kjøpe for 0 kr
+  if (mal && (mal.kurv || mal.opp) && mal.X + mal.Xc < 100) Object.assign(mal, mal.F > 0 ? { X: 100, Xc: 0, F: 100, N: 0, Tmal: total } : { X: 100, Xc: 0, F: 0, N: 100, Tmal: total + 100 });   // mal er en kopi: kjøpslisten fyller inn beløpene som passer til månedsbeløpet
+  // Holder det å flytte fra sparekontoen, rundes beløpet opp så det faktisk holder, også med hele aksjer. Går det ut over bufferen, trengs litt nye penger.
+  else if (mal && (mal.kurv || mal.opp) && mal.F >= 100 && mal.N < 100) {
+    const maksF = Math.floor(Math.max(0, cash - BUFFER * total) / 100) * 100, holder = f => { const s = maanedSim(mal, rowsIn, cash, total, 0, 1, true, f); return omRt(new Map([...s.v].filter(([, x]) => x > 0)), s.kt).k >= mal.ny; };
+    let f = Math.ceil((mal.F + mal.N) / 100 - 1e-6) * 100; if (mal.ny > mal.naa.k) for (let n = 0; n < 20 && f + 100 <= maksF && !holder(f); n++) f += 100;
+    const F = Math.min(f, maksF); Object.assign(mal, F >= f ? { X: f, Xc: 0, F: f, N: 0, Tmal: total } : { X: f, Xc: 0, F, N: f - F, Tmal: total + f - F });
+  }
+  // Ned med bare sparekonto: finn det minste beløpet som gir tallet når ingenting selges, så kort, «Hvorfor?», liste og regnestykke bruker samme mål
+  if (mal && mal.tgt && !mal.hold && mottaker(mal) === "_KONTO") {
+    const nok = x => omRt(rowsIn, cash + x).k <= mal.ny; let hi = 100; while (hi < 30 * total && !nok(hi)) hi *= 1.5;
+    if (nok(hi)) { let lo = 0; for (let n = 0; n < 30 && hi - lo > 1; n++) { const m = (lo + hi) / 2; if (nok(m)) hi = m; else lo = m; }
+      const x = Math.max(100, Math.ceil(hi / 100) * 100), T = total + x, ut = new Map(ids.map(id => [id, rowsIn.get(id) / T])); ut.set("_KONTO", (cash + x) / T);
+      Object.assign(mal, { trengs: x, kapp: [], tgt: ut, a: risky / T, vol: omRt(rowsIn, cash + x).vol }); }
+  }
   const maksK = holdMaksEkte(ids, amounts, cash, total, naa);
-  { const hk = $("#hold-kort"); hk.hidden = false; hk.innerHTML = "Risiko <b>" + naa.k + " av 7</b> (" + RT_ORD[naa.k - 1] + "), svinger " + pct(naa.vol, 1) + " i året. " + '<button type="button" class="btn" id="hold-kort-go" style="margin-top:10px">Se hva du bør gjøre videre ↓</button>'; }
+  { const hk = $("#hold-kort"); hk.hidden = false; hk.innerHTML = "Risiko <b>" + naa.k + " av 7</b> (" + RT_ORD[naa.k - 1] + "), svinger " + pct(naa.vol, 1) + " i året. " + '<button type="button" class="btn" id="hold-kort-go" style="margin-top:10px;display:flex;width:fit-content">Se hva du bør gjøre videre ↓</button>'; }
   const bar = naaBar(ids, amounts, cash, total, naa);
   const kjop = renderBuy(cash, rowsIn, total, mal); renderNeste(mal, naa, ids, amounts, total, fSum, sSum, maksK, kjop, bar, cash); renderNesteCalc(mal, naa, kjop);
   renderMaal(ids, amounts, cash, total, naa, maksK, bar);
@@ -1912,6 +2033,7 @@ function renderImp() {
   };
   const gruppe = (navn, fond, txt) => { const l = imp.rader.map((x, i) => [x, i]).filter(y => y[0].fond === fond); return l.length ? '<section class="imp-gr"><h3>' + navn + " (" + l.length + ")</h3><p class=\"hint\">" + txt + "</p>" + l.map(y => rad(y[0], y[1])).join("") + "</section>" : ""; };
   $("#imp-rader").innerHTML = gruppe("Fond", true, "Siden har bare brede indeksfond. " + (imp.rader.filter(x => x.fond).length > 1 ? "Fondene dine regnes" : "Fondet ditt regnes") + " som det som ligner mest, så risikoen blir omtrentlig.") + gruppe("Aksjer", false, imp.lim ? "Beløpene er fra " + (imp.limFil ? "filen" : "teksten du limte inn") + ". Står en aksje som «Annen aksje», velg riktig aksje i listen hvis den finnes der." : "Aksjer siden kjenner, får siste kurs fra Oslo Børs. Prisen du handlet til, sammenlignes med kursen samme dag.") +
+    (imp.spare ? '<div class="imp-rad"><label class="switch" for="imp-spare"><input type="checkbox" id="imp-spare"' + (imp.medSpare ? " checked" : "") + "><b>Sparekonto</b></label><small>" + (H.cash > 0 ? "Du har alt skrevet inn " + kr(H.cash) + " på sparekonto. Kryss av for å bruke dette i stedet." : "Legges inn som penger på sparekonto. Fjern krysset hvis beløpet er feil.") + '</small><span></span><b class="imp-sum">' + kr(imp.spare) + "</b></div>" : "") +
     (imp.kont ? '<div class="imp-rad"><label class="switch" for="imp-kont"><input type="checkbox" id="imp-kont"' + (imp.medKont ? " checked" : "") + '><b>Penger på kontoen</b></label><small>' + (imp.lim ? "Fra linjen med «Disponibelt», «Kontanter» eller «Saldo» i " + (imp.limFil ? "filen" : "teksten") + "." : "Saldoen etter siste transaksjon.") + ' Den legges inn som kontanter på investeringskontoen. Det du har skrevet om sparekontoen, beholdes.</small><span></span><b class="imp-sum">' + kr(imp.kont) + "</b></div>" : "");
   $("#imp-kort").hidden = !imp.kort;
   $("#imp-filer").innerHTML = impFiler.map((x, i) => '<li><span>' + esc(x.navn) + "</span><small>" + (x.data.handler ? NF0.format(x.data.handler.length) + (x.data.pdf ? (x.data.handler.length === 1 ? " hendelse" : " hendelser") : x.data.handler.length === 1 ? " linje" : " linjer") + ", " + esc(dateNo(x.data.handler[0].dato.slice(0, 10))) + " til " + esc(dateNo(x.data.handler[x.data.handler.length - 1].dato.slice(0, 10))) : "Liste med " + x.data.liste.length + (x.data.liste.length === 1 ? " papir" : " papirer")) + '</small><button type="button" class="x-btn" data-fil="' + i + '" aria-label="Fjern filen ' + esc(x.navn) + '">×</button></li>').join("");
@@ -1925,8 +2047,8 @@ function renderImp() {
   $("#imp-dobbelt").textContent = obs.join("\n\n"); $("#imp-dobbelt").hidden = !obs.length; $("#imp-mer").disabled = impFiler.length >= IMP_MAKS; impStatus();
 }
 function impStatus() {
-  if (!imp) return; const med = imp.rader.filter(x => x.med), mangl = med.filter(x => !D.A.has(x.id) || !(x.kr > 0)).length, sum = med.reduce((a, x) => a + x.kr, 0) + (imp.medKont ? imp.kont : 0);
-  $("#imp-txt").innerHTML = "Fant <b>" + imp.rader.length + (imp.rader.every(x => x.fond) ? " fond" : imp.rader.every(x => !x.fond) ? (imp.rader.length === 1 ? " aksje" : " aksjer") : imp.rader.length === 1 ? " fond eller aksje" : " fond og aksjer") + "</b> du eier" + (imp.siste ? ", etter transaksjoner til " + esc(dateNo(imp.siste)) : "") + ". Til sammen <b>" + kr(sum) + "</b>" + (imp.medKont && imp.kont > 0 ? " med kontantene" : "") + ". Se over før du bruker dem.";
+  if (!imp) return; const med = imp.rader.filter(x => x.med), mangl = med.filter(x => !D.A.has(x.id) || !(x.kr > 0)).length, sum = med.reduce((a, x) => a + x.kr, 0) + (imp.medKont ? imp.kont : 0) + (imp.medSpare ? imp.spare || 0 : 0);
+  $("#imp-txt").innerHTML = "Fant <b>" + imp.rader.length + (imp.rader.every(x => x.fond) ? " fond" : imp.rader.every(x => !x.fond) ? (imp.rader.length === 1 ? " aksje" : " aksjer") : imp.rader.length === 1 ? " fond eller aksje" : " fond og aksjer") + "</b> du eier" + (imp.siste ? ", etter transaksjoner til " + esc(dateNo(imp.siste)) : "") + ". Til sammen <b>" + kr(sum) + "</b>" + (imp.medSpare && imp.spare > 0 ? " med sparekontoen" : "") + (imp.medKont && imp.kont > 0 ? (imp.medSpare && imp.spare > 0 ? " og kontantene" : " med kontantene") : "") + ". Se over før du bruker dem.";
   $("#imp-mangler").textContent = mangl ? (mangl === 1 ? "Én rad" : mangl + " rader") + " mangler beløp eller valg. Fyll det inn, eller fjern krysset." : ""; $("#imp-mangler").hidden = !mangl;
   $("#imp-bruk").disabled = !!mangl || !(sum > 0); $("#imp-bruk").textContent = H.rows.some(r => r.kr > 0) ? "Bytt ut fondene og aksjene som står der" : "Bruk disse";
 }
@@ -1945,7 +2067,7 @@ const LIM_ETIKETT = [
 const LIM_SUM = /^(sum\b|totalt?\b|total ?verdi|samlet|til sammen|din portefølje|porteføljen din|(markeds)?verdi totalt|totalbeholdning|total markedsverdi|sum verdi)/i;
 const LIM_KONT = /^(disponibelt|disponibel saldo|kontanter|kontantbeholdning|kontantsaldo|tilgjengelig for kjøp|kjøpekraft)/i;
 // Vanlige bankkontoer og lån er ikke fond eller aksjer. Linjen og tallene under hoppes over.
-const LIM_BANK = /^(brukskonto|sparekonto|lønnskonto|regningskonto|dagligkonto|høyrente\w*|bsu|boligsparing|felleskonto|kredittkort|boliglån|forbrukslån|billån|innskuddskonto|saldo|kontonummer|konto ?nr)\b|\b\d{4}[. ]\d{2}[. ]\d{5}\b/i;
+const LIM_BANK = /^(brukskonto|sparekonto|lønnskonto|regningskonto|dagligkonto|høyrente\w*|bsu|boligsparing|felleskonto|kredittkort|boliglån|forbrukslån|billån|innskuddskonto|saldo|kontonummer|konto ?nr)\b|\b(brukskonto|sparekonto|lønnskonto|felleskonto|regningskonto)\b|(?<![a-zæøå])(?!aksjespar|investering|fond|verdipapir|depot|vps)[a-zæøå]+konto\b|\b\d{4}[. ]\d{2}[. ]\d{5}\b/i;
 const limBanknavn = n => { const x = navnNorm(n); return !/indeks|fond|aksje|rente|global|obligasjon|kreditt/.test(x) && /^(dnb|nordea|sparebank 1( \w+)?|sparebanken \w+|handelsbanken|danske bank|sbanken|storebrand|klp|eika|nordnet|skandiabanken|bulder|landkreditt|sbanken)$/.test(x) || BANKER.some(b => navnNorm(b.n) === x); };
 const LIM_FYLL = /^(fond|rentefond|aksjefond|indeksfond|kombinasjonsfond|pengemarkedsfond|obligasjonsfond|aksjer?|egenkapitalbevis|mine (fond|aksjer|investeringer)|investeringer|portefølje|oversikt|beholdning|sparing|spareavtaler?|kjøp|selg|bytt|kjøp selg|detaljer|vis (mer|alle|detaljer)|les mer|handle|meny|logg (inn|ut)|hjem|konto(er)?|aksjesparekonto|ask|fondskonto|ips|verdipapirkonto|nok|kr|navn|verdipapir|papir|produkt|type|norge|global|utland)$/i;
 const LIM_STOY = /oppdatert|velkommen|logg (inn|ut)|innstillinger|kontakt oss|søk\b|hjelp\b|personvern|informasjonskapsler|cookies/i;
@@ -2014,14 +2136,16 @@ function limTallValg(hale) {
   for (const m of valg) { const skjot = new Set(kan.filter((_, j) => m >> j & 1)); const t = limTall(d.map((x, i) => x + (i + 1 < d.length ? (skjot.has(i) ? " " : "  ") : "")).join("")); if (limTrippel(t)) return t; }
   return t1;
 }
-const limTrippel = tall => { const p = tall.filter(x => !x.pst && !x.tegn && x.v > 1); return p.some(c => p.some(a => a !== c && p.some(b => b !== a && b !== c && Math.abs(a.v * b.v - c.v) <= 0.015 * c.v + 1))); };
+const LIM_MAKSTALL = 40, LIM_LINJETEGN = 2000;   // et fond har aldri så mange tall, og en linje er aldri så lang: hindrer at en rar fil fryser siden
+const limTrippel = tall => { const p = tall.filter(x => !x.pst && !x.tegn && x.v > 1).slice(0, LIM_MAKSTALL); return p.some(c => p.some(a => a !== c && p.some(b => b !== a && b !== c && Math.abs(a.v * b.v - c.v) <= 0.015 * c.v + 1))); };
 // Hvilket tall er verdien i dag?
 function limVerdi(tall) {
   const pos = tall.filter(x => !x.pst && !x.tegn && x.v >= 1 && x.v < 1e10);
   const tagget = pos.find(x => x.tag === "verdi"), antall = (pos.find(x => x.tag === "antall") || {}).v || 0;
   if (tagget) return { v: tagget.v, antall, usikker: false };
   // antall × kurs = verdi
-  for (const c of pos) for (const a of pos) for (const b of pos) if (a !== b && a !== c && b !== c && c.tag !== "kjop" && Math.abs(a.v * b.v - c.v) <= 0.015 * c.v + 1) {
+  const faa = pos.slice(0, LIM_MAKSTALL);
+  for (const c of faa) for (const a of faa) for (const b of faa) if (a !== b && a !== c && b !== c && c.tag !== "kjop" && Math.abs(a.v * b.v - c.v) <= 0.015 * c.v + 1) {
     if (a.v === 1 || b.v === 1) continue; return { v: c.v, antall: a.tag === "antall" ? a.v : b.tag === "antall" ? b.v : 0, usikker: false };
   }
   const igjen = pos.filter(x => (!x.tag || x.tag === "verdi") && x.v >= 50);   // et lite tall alene (som i «SpareBank 1») er ikke en verdi
@@ -2031,13 +2155,14 @@ function limVerdi(tall) {
 function limLes(tekst, fil) {
   tekst = String(tekst || "").slice(0, LIM_MAKS).replace(/\r\n?/g, "\n");
   if (!tekst.trim()) return "Lim inn teksten fra nettbanken først.";
-  const linjer = tekst.split("\n").slice(0, LIM_LINJER), poster = [], sum = [], kont = []; let hode = null, cur = null, etikett = "";
+  const linjer = tekst.split("\n").slice(0, LIM_LINJER), poster = [], sum = [], kont = [], spare = []; let hoppet = false, hode = null, cur = null, etikett = "";
   const leggTil = (liste, tall, tag) => { for (const t of tall) { if (tag && !t.tag) t.tag = tag; liste.push(t); } };
   for (const raa of linjer) {
-    const l = raa.trim(); if (!l) continue;
+    const l = raa.slice(0, LIM_LINJETEGN).trim(); if (!l || /^(kontonummer:?|konto ?nr\.?:?)?\s*\d{4}[. ]?\d{2}[. ]?\d{5}$/i.test(l)) continue;   // et kontonummer er ikke penger
     const { navn, tall } = limLinje(l), et = navn && limErEtikett(navn) ? limEtiketter(navn) : [];
     if (navn && !et.length && (navn.split(/\s+/).length > 9 || LIM_STOY.test(navn))) continue;   // setninger, menyer og forklaringer
-    if (navn && (LIM_BANK.test(navn) || limBanknavn(navn))) { cur = { spes: true, tall: [] }; etikett = ""; continue; }   // bankkonto eller banknavn: ikke et fond
+    if (navn && (LIM_BANK.test(navn) || limBanknavn(navn))) { if (/^saldo\b/i.test(navn) && cur && cur.bank) { cur.tall.push(...tall); continue; } cur = { spes: true, tall: [] }; etikett = ""; const erKonto = LIM_BANK.test(navn) && !/^(saldo|konto)/i.test(navn); cur.bank = erKonto; if (!/\b(sparekonto|bufferkonto|høyrente\w*)\b/i.test(navn)) { if (erKonto) hoppet = true; } else { cur.spare = true; spare.push(cur.tall); cur.tall.push(...limLinje(l.replace(/\b\d{4}[. ]?\d{2}[. ]?\d{5}\b/g, " ")).tall); } continue; }   // bankkonto eller banknavn: ikke et fond
+    if (navn && cur && cur.bank && /^(disponibel|tilgjengelig)/i.test(navn)) { cur = { spes: true, tall: [] }; continue; }   // de samme pengene som saldoen på kontoen
     if (navn && (LIM_SUM.test(navn) || LIM_KONT.test(navn))) { const liste = LIM_SUM.test(navn) ? sum : kont; cur = null; if (tall.length) liste.push(tall); else { cur = { spes: true, tall: [] }; liste.push(cur.tall); } continue; }   // tallet kan stå på linjen under
     if (et.length && !limKjent(navn, "")) {
       if (!tall.length && et.length >= 2) { hode = et; continue; }        // overskriftene i en tabell
@@ -2065,15 +2190,18 @@ function limLes(tekst, fil) {
     rader.push(impVerdi({ key: "lim" + rader.length, navn: f.navn.slice(0, 80), antall: v.antall, id: f.id, fond: f.fond, gjett: f.gjett, fondNavn: f.fondNavn, filKr: v.v, med: true, lim: true, usikker: v.usikker }));
   }
   const kontKr = kont.reduce((a, t) => { const v = limVerdi(t); return a + (v ? v.v : 0); }, 0);
+  const spareKr = spare.reduce((a, t) => { const v = limVerdi(t); return a + (v ? v.v : 0); }, 0);
+  if (!rader.length && spareKr > 0) return "Fant bare en sparekonto, og ingen fond eller aksjer med beløp. Velg «Skriv inn selv» for å legge inn sparekontoen.";
   if (!rader.length) return "Fant ingen fond eller aksjer med beløp i teksten. Sjekk at du kopierte siden som viser navn og verdi på fondene og aksjene. Du kan også legge dem inn steg for steg.";
   const obs = [], total = sum.map(t => limVerdi(t)).filter(Boolean).map(x => x.v), funnet = rader.reduce((a, x) => a + x.kr, 0);
   if (total.length) {
-    const naer = total.some(t => Math.abs(t - funnet) <= Math.max(2, 0.005 * t) || Math.abs(t - funnet - kontKr) <= Math.max(2, 0.005 * t));
-    const iT = fil ? "i filen" : "i teksten"; obs.push(naer ? "Summen " + iT + " stemmer med det siden fant." : (fil ? "I filen" : "I teksten") + " står det en sum på " + kr(Math.max(...total)) + ", men siden fant " + kr(funnet) + ". Sjekk at alle fondene og aksjene er med, og at beløpene er verdien i dag.");
+    const naer = total.some(t => Math.abs(t - funnet) <= Math.max(2, 0.005 * t) || [kontKr, spareKr, kontKr + spareKr].some(x => Math.abs(t - funnet - x) <= Math.max(2, 0.005 * t)));
+    const iT = fil ? "i filen" : "i teksten"; obs.push(naer ? "Summen " + iT + " stemmer med det siden fant." : (fil ? "I filen" : "I teksten") + " står det en sum på " + kr(Math.max(...total)) + ", men siden fant " + kr(funnet + kontKr + spareKr) + ". Sjekk at alle fondene og aksjene er med, og at beløpene er verdien i dag.");
   }
+  if (hoppet) obs.push("Brukskonto, BSU og andre bankkontoer er ikke tatt med. Skal noe av det regnes som sparing, legg det til under «På sparekonto» etterpå.");
   if (dobbelt) obs.push((dobbelt === 1 ? "Én linje" : NF0.format(dobbelt) + " linjer") + " sto to ganger med samme navn og beløp og er bare telt én gang.");
   rader.sort((a, b) => b.kr - a.kr);
-  return { lim: true, forlop: null, rader, kont: Math.round(kontKr), medKont: true, kort: false, siste: null, kontRa: kontKr, strom: null, dobbelt: 0, utenKonto: false, toLister: false, limObs: obs };
+  return { lim: true, forlop: null, rader, kont: Math.round(kontKr), spare: Math.round(spareKr), medSpare: !(H.cash > 0), medKont: true, kort: false, siste: null, kontRa: kontKr, strom: null, dobbelt: 0, utenKonto: false, toLister: false, limObs: obs };
 }
 function limStart() {
   const r = limLes($("#lim-tekst").value), e = $("#lim-err");
@@ -2084,10 +2212,9 @@ function limStart() {
 function impBruk() {
   const m = new Map(), fn = new Map(); for (const x of imp.rader) if (x.med && D.A.has(x.id) && x.kr > 0) { m.set(x.id, (m.get(x.id) || 0) + x.kr); if (x.fondNavn) fn.set(x.id, (fn.get(x.id) || []).concat(x.fondNavn)); }
   if (imp.lim) $("#lim-tekst").value = "";
-  const mnd = H.mnd, risiko = H.risiko, spare = H.cash, kilde = H.kilde, mKr = H.maalKr, mAr = H.maalAr, kjp = H.kjop; H = copy(EMPTY_HOLD); H.kjop = kjp; H.mnd = mnd; H.risiko = risiko; H.cash = spare; H.kilde = kilde; H.maalKr = mKr; H.maalAr = mAr; H.rows = [...m].map(([id, v]) => fondNavn({ id, kr: v }, { fond: fn.get(id) })); H.kont = imp.medKont ? Math.max(0, imp.kont) : 0;
+  const mnd = H.mnd, risiko = H.risiko, spare = imp.spare > 0 && imp.medSpare ? imp.spare : H.cash, kilde = H.kilde, mKr = H.maalKr, mAr = H.maalAr, kjp = H.kjop; H = copy(EMPTY_HOLD); H.kjop = kjp; H.mnd = mnd; H.risiko = risiko; H.cash = spare; H.kilde = kilde; H.maalKr = mKr; H.maalAr = mAr; H.rows = [...m].map(([id, v]) => fondNavn({ id, kr: v }, { fond: fn.get(id) })); H.kont = imp.medKont ? Math.max(0, imp.kont) : 0;
   res = lagRes(imp); $("#h-res-v").value = ""; hfilmStart = true;
-  impLukk(); impFeil(""); renderHoldInputs(); schedule(); window.scrollTo(0, 0);
-  requestAnimationFrame(() => $("#h-title").focus({ preventScroll: true }));   // etter at tittelen er oppdatert
+  impLukk(); impFeil(""); leggFerdig(); renderHoldInputs(); schedule(); tilResultat();   // etter at tittelen er oppdatert
 }
 
 /* ---------- Lekepenger ---------- */
@@ -2255,6 +2382,61 @@ function renderCost(P, monthly, months, midt) {
 }
 
 /* ---------- Hva bør jeg kjøpe denne måneden? Bare kjøp, ingen salg ---------- */
+// Hvor mye nye penger som trengs for å nå målet når ingenting flyttes fra sparekontoen. null: det går ikke på den måten.
+// Hvor mange måneder det tar å nå risikotallet med «Bare fond»: siden kjøper måned for måned etter samme regler som kjøpslisten,
+// uten at verdiene endrer seg. tak: måneden da ingen aksje lenger er over taket. Infinity: mer enn ti år.
+function maanedSim(mal, rowsIn, cash, total, c, maks = 120, hele = false, flytt = 0) {
+  let kjopt = 0, bilde = null; const rund = hele && mal.kurv && mal.ny < mal.naa.k, kurs = id => { const p = D.A.get(id); return p.t === "aksje" && p.d && D.Nd ? p.d[D.Nd - 1] : 0; };
+  const kunFond = bareFond(mal), v = new Map(rowsIn), ned = mal.ny < mal.naa.k, samme = mal.ny === mal.naa.k; for (const id of mal.tgt.keys()) if (id !== "_KONTO" && !v.has(id)) v.set(id, 0);
+  const aksjer = [...v.keys()].filter(id => D.A.get(id).t === "aksje"); let kt = cash, T = total, risk = samme ? 0 : Infinity, tak = Infinity;
+  const mott = mottaker(mal);
+  const ta = () => { let fond = 0, aks = 0; for (const [id, x] of v) { const d = x - (rowsIn.get(id) || 0); if (D.A.get(id).t === "aksje") aks += d; else fond += d; } return { konto: kt - cash + flytt, fond, aksjer: aks }; };
+  // Flyttes noe fra sparekontoen først, fordeles det som listen gjør: til det som mangler mest
+  if (flytt > 0) { const ids = mal.opp ? [mal.fid] : [...mal.w.keys()], w = id => mal.opp ? 1 : mal.w.get(id), md = ids.map(id => Math.max(0, (mal.tgt.get(id) || 0) * T - (v.get(id) || 0))), s = md.reduce((x, y) => x + y, 0); ids.forEach((id, i) => v.set(id, (v.get(id) || 0) + (s > flytt ? flytt * md[i] / s : md[i] + (flytt - s) * w(id)))); kt -= flytt; }
+  for (let m = 1; m <= maks && (risk === Infinity || tak === Infinity && !mal.kurv); m++) {
+    T += c; let rest = c; const b = Math.min(rest, Math.max(0, Math.min(BUFFER, mal.tgt.get("_KONTO") || 0) * T - kt)); kt += b; rest -= b;
+    if (mott) { if (mott === "_KONTO") kt += rest; else v.set(mott, (v.get(mott) || 0) + rest); rest = 0; }
+    const mangler = [["_KONTO", mott ? 0 : Math.max(0, (mal.tgt.get("_KONTO") || 0) * T - kt)], ...[...v].map(([id, x]) => [id, mott || mal.kurv && !mal.w.has(id) || aksjer.includes(id) && (kunFond || x / T > AKSJE_MAKS) ? 0 : Math.max(0, (mal.tgt.get(id) || 0) * T - x)])], sd = mangler.reduce((s, x) => s + x[1], 0),
+      gir = id => id === "_KONTO" || !(mal.opp && id !== mal.fid || mal.kurv && !mal.w.has(id) || aksjer.includes(id) && (kunFond || v.get(id) / (T - c) > AKSJE_MAKS)), gs = mangler.reduce((s, [id]) => s + (gir(id) ? mal.tgt.get(id) || 0 : 0), 0) || 1;
+    let over = 0; for (const [id, d] of mangler) { let x = sd > rest ? rest * d / sd : d + (rest - sd) * (gir(id) ? mal.tgt.get(id) || 0 : 0) / gs; const p = rund && id !== "_KONTO" ? kurs(id) : 0; if (p > 0) { const h = Math.floor(x / p) * p; over += x - h; x = h; kjopt += h; } if (id === "_KONTO") kt += x; else v.set(id, v.get(id) + x); }
+    if (over > 0) { const r = ned ? mal.tgt.get("RENTE") || 0 : 0, k = mal.tgt.get("_KONTO") || 0, f = ned ? (v.has("RENTE") ? "RENTE" : null) : mal.fond, del = !f ? 0 : ned ? r / Math.max(r + k, 1e-9) : 1; if (f) v.set(f, (v.get(f) || 0) + over * del); kt += over * (1 - del); }
+    if (tak === Infinity && aksjer.every(id => v.get(id) / T <= AKSJE_MAKS)) tak = m;
+    if (risk === Infinity) { const p = omRt(v, kt); if (ned ? p.k <= mal.ny : p.k >= mal.ny && (!mal.kurv || p.k > mal.ny || p.vol >= M.RISIKO_GRENSER[mal.ny - 2] * 1.005)) { risk = m; bilde = ta(); } /* litt margin: hele aksjer treffer ikke helt */ }
+  }
+  return { risk, tak, kjopt, bilde: bilde || ta(), v, kt };
+}
+// Spiller planen slik den blir brukt: kjøp en måned, velg på nytt ut fra det du da eier, og kjøp igjen. Aksjevalget blir ofte bedre underveis.
+let spillMinne = { n: "", r: null };
+function spillPlan(mal, rowsIn, cash, total, c, flytt = 0) {
+  const n = JSON.stringify([kjopType(), mal.ny, mal.naa.k, [...rowsIn], cash, total, c, flytt, S.cap]); if (spillMinne.n === n) return spillMinne.r;
+  let v = new Map(rowsIn), kt = cash, T = total, m = 0, best = Infinity, bilde = null, cur = mal;
+  const ta = (v2, kt2) => { let fond = 0, aks = 0; for (const [id, x] of v2) { const d = x - (rowsIn.get(id) || 0); if (D.A.get(id).t === "aksje") aks += d; else fond += d; } return { konto: kt2 - cash + flytt, fond, aksjer: aks }; };
+  const naaDer = p => mal.ny < mal.naa.k ? p.k <= mal.ny : p.k >= mal.ny, velg = () => { const r = new Map([...v].filter(([, x]) => x >= 1)), ids = [...r.keys()], am = [...r.values()], p = omRt(r, kt); if (naaDer(p)) return null; const x = smaaBelop(holdMaal(ids, am, kt, T, p), ids, am, kt, T, p); return x && x.tgt && !x.hold ? x : undefined; };
+  if (flytt > 0) { const s = maanedSim(mal, v, kt, T, 0, 1, true, flytt); v = s.v; kt = s.kt; cur = velg(); if (cur === null) { const r = { mnd: 0, bilde: ta(v, kt) }; spillMinne = { n, r }; return r; } }
+  for (let i = 0; i < SPILL_MND && cur; i++) {
+    const hel = maanedSim(cur, v, kt, T, c, 120, true); if (m + hel.risk < best) { best = m + hel.risk; bilde = ta(hel.v, hel.kt); }
+    const s = maanedSim(cur, v, kt, T, c, 1, true); v = s.v; kt = s.kt; T += c; m++; if (m >= best) break;
+    const neste = velg(); if (neste === null) { if (m < best) { best = m; bilde = ta(v, kt); } break; } if (neste === undefined) break; cur = neste;
+  }
+  const r = { mnd: best, bilde }; spillMinne = { n, r }; return r;
+}
+const SPILL_MND = 24;
+// «Bare fond» har én fast mottaker for nye penger, så planen er den samme hver måned: opp til fondet, ned til sparekontoen
+const mottaker = mal => mal.opp ? mal.fid : bareFond(mal) && !mal.hold && mal.ny < mal.naa.k ? "_KONTO" : null;
+const bareFond = mal => (kjopType() === "fond" || mal.kunKonto) && !mal.kurv && !mal.opp;
+const kurvVei = (r, ids, amounts, cash, total) => { const n = kurvNye(r, new Map(ids.map((id, i) => [id, amounts[i]])), cash, total); 
+  // Listen fyller det som mangler mest først, og det går ofte fortere enn å dele likt. Det raskeste av de to teller.
+  const c = total / 20, s = c > 0 ? maanedSim(r, new Map(ids.map((id, i) => [id, amounts[i]])), cash, total, c, 60).risk * c : Infinity;
+  return Math.min(n == null ? Infinity : n, s); };
+function kurvNye(mal, rowsIn, cash, total) {
+  if (mal.F < 100) return Math.round((mal.X + mal.Xc) / 100) * 100;
+  if (mal.nyePenger !== undefined) return mal.nyePenger;
+  const ids = [...rowsIn.keys()], am = ids.map(id => rowsIn.get(id)), P = X => kurvPort(X, mal.w, false, ids, am, cash, total), nok = p => p.k >= mal.k;
+  let lo = 0, hi = null; for (let x = Math.max(mal.X, 100); x <= 12 * total; x *= 1.3) { if (nok(P(x))) { hi = x; break; } lo = x; }
+  if (hi == null) return (mal.nyePenger = null);
+  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (nok(P(m))) hi = m; else lo = m; }
+  const p = P(hi); return (mal.nyePenger = Math.round(p.N / 100) * 100);
+}
 function renderBuy(cash, rowsIn, total, mal) {
   const el = $("#h-buy"); if (!el) return;
   const fraRisiko = !!(mal && mal.tgt);
@@ -2267,21 +2449,33 @@ function renderBuy(cash, rowsIn, total, mal) {
   const fraKonto = H.kilde === "konto";
   if (c <= 0) { el.innerHTML = '<p class="empty">' + (fraKonto ? "Skriv inn hvor mye du vil flytte fra sparekontoen." : "Skriv inn hvor mye du setter inn.") + "</p>"; return null; }
   if (fraKonto && cash < 1) { el.innerHTML = '<p class="empty">Du har ingenting på sparekonto å flytte. Velg «Nye penger».</p>'; return null; }
-  const tgt = mal.tgt, malet = "målet", ledig = Math.max(0, cash - (tgt.get("_KONTO") || 0) * total), cBruk = fraKonto ? Math.min(c, ledig) : c;
-  if (fraKonto && ledig < 1) { el.innerHTML = '<p class="empty">' + ((tgt.get("_KONTO") || 0) * total > cash + 1 ? "Målet ditt har mer på sparekonto enn i dag. For å senke risikoen setter du nye penger på sparekontoen, så velg «Nye penger». Å flytte fra sparekontoen ville gjort risikoen høyere." : "Sparekontoen er allerede der målet sier, så det er ingenting å flytte. Velg «Nye penger».") + "</p>"; return null; }
+  // Holder du risikoen du har, men mangler buffer, har målet bufferen med, slik kortet over sier
+  const k0 = mal.tgt.get("_KONTO") || 0, hev = mal.hold && k0 < BUFFER - 1e-9;
+  const tgt = hev ? new Map([...mal.tgt].map(([id, w]) => [id, id === "_KONTO" ? BUFFER : w * (1 - BUFFER) / (1 - k0)])) : mal.tgt;
+  const malet = "målet", ledig = Math.max(0, cash - (tgt.get("_KONTO") || 0) * total), cBruk = fraKonto ? Math.min(c, ledig) : c;
+  if (fraKonto && ledig < 1) { el.innerHTML = '<p class="empty">' + (cash < BUFFER * total - 1 ? "Sparekontoen er under " + pct(BUFFER) + " av pengene, så den bør stå som buffer. Velg «Nye penger»." : (tgt.get("_KONTO") || 0) * total > cash + 1 ? "Målet ditt har mer på sparekonto enn i dag. " + (mal.ny >= mal.naa.k ? "Velg «Nye penger»." : "For å senke risikoen setter du nye penger på sparekontoen, så velg «Nye penger». Å flytte fra sparekontoen ville gjort risikoen høyere.") : "Sparekontoen er allerede der målet sier, så det er ingenting å flytte. Velg «Nye penger».") + "</p>"; return null; }
   const have = new Map([["_KONTO", cash]]); for (const [id, v] of rowsIn) have.set(id, v);
   const T = fraKonto ? total : total + c, keys = [...new Set([...tgt.keys(), ...have.keys()])];
   // Aksjer som allerede er over taket, får ingenting (som teksten over sier)
   const stopp = keys.filter(k => k !== "_KONTO" && D.A.get(k).t === "aksje" && T > 0 && (have.get(k) || 0) / T > AKSJE_MAKS);
   // Flytter du fra sparekontoen, er det ingen vits i å «sette på sparekonto»
-  const ute = k => stopp.includes(k) || (fraKonto && k === "_KONTO");
+  // «Bare fond» kjøper aldri aksjer. Eier du ingen fond, brukes et globalt indeksfond (men ikke når risikoen skal ned).
+  const kunFond = bareFond(mal), ned = mal.ny < mal.naa.k, reserve = kunFond && !ned && !keys.some(k => k !== "_KONTO" && D.A.get(k).t !== "aksje" && (tgt.get(k) || 0) > 1e-6);
+  if (reserve && !keys.includes("GLOBAL")) keys.push("GLOBAL");
+  // Skal risikoen opp, går nye penger bare til det siden har valgt (og sparekontoen), ikke til det du har fra før
+  const iKurv = k => k === "_KONTO" || mal.w.has(k), ute = k => stopp.includes(k) || (fraKonto && k === "_KONTO") || (mal.kurv && !iKurv(k)) || (mal.opp && k !== "_KONTO" && k !== mal.fid) || (kunFond && k !== "_KONTO" && D.A.get(k).t === "aksje");
   // Står det under bufferen på sparekonto, går nye penger dit først
-  const forst = fraKonto ? 0 : Math.min(cBruk, Math.max(0, Math.min(BUFFER, tgt.get("_KONTO") || 0) * T - cash)), cRest = cBruk - forst;
+  const forst = fraKonto ? 0 : Math.min(cBruk, Math.max(0, (mal.hold ? BUFFER : Math.min(BUFFER, tgt.get("_KONTO") || 0)) * T - cash)), cRest = cBruk - forst;
   const haveB = k => (have.get(k) || 0) + (k === "_KONTO" ? forst : 0);
   const def = keys.map(k => ute(k) ? 0 : Math.max(0, (tgt.get(k) || 0) * T - haveB(k)));
-  const sd = def.reduce((a, b) => a + b, 0), restW = keys.map(k => ute(k) ? 0 : (tgt.get(k) || 0)), sw = restW.reduce((a, b) => a + b, 0) || 1;
+  const sd = def.reduce((a, b) => a + b, 0), restW = keys.map(k => reserve && k === "GLOBAL" ? 1 - (tgt.get("_KONTO") || 0) : ute(k) ? 0 : (tgt.get(k) || 0)); if (!fraKonto && !restW.some(x => x > 0)) restW[keys.indexOf("_KONTO")] = 1;   // bare aksjer over taket: pengene går til sparekontoen
+  const sw = restW.reduce((a, b) => a + b, 0) || 1;
   const buy = sd <= cRest ? keys.map((k, i) => def[i] + (cRest - sd) * restW[i] / sw) : def.map(d => sd > 0 ? cRest * d / sd : 0);
   if (forst > 0) buy[keys.indexOf("_KONTO")] += forst;
+  // Hele beløpet (utover bufferen) går til den faste mottakeren, så lenge det ikke gir mer endring enn du ba om
+  const mott = fraKonto ? null : mottaker(mal); let ett = false;
+  if (mott) { const m = new Map(rowsIn), kt = cash + (mott === "_KONTO" ? cBruk : forst); if (mott !== "_KONTO") m.set(mott, (m.get(mott) || 0) + cRest); const k = omRt(m, kt).k;
+    if (mal.opp ? k <= mal.ny : k >= mal.ny) { ett = true; keys.forEach((id, i) => { buy[i] = (id === "_KONTO" ? forst : 0) + (id === mott ? cRest : 0); }); } }
   const have0 = new Map(have); if (fraKonto) have.set("_KONTO", cash - cBruk);
   // Aksjer kjøpes i hele aksjer: beløp under én aksje flyttes til fond (eller sparekonto) i stedet
   const pxOf = k => { const a = k === "_KONTO" ? null : D.A.get(k); return a && a.t === "aksje" && a.d && D.Nd ? a.d[D.Nd - 1] : 0; };
@@ -2291,31 +2485,71 @@ function renderBuy(cash, rowsIn, total, mal) {
     const hel = Math.floor(buy[i] / px) * px, r = buy[i] - hel; if (r > 0) { pool += r; brokRest += r; buy[i] = hel; } });
   // Ved lavere risiko går det som blir til overs til det trygge (sparekonto og rentefond), ikke til aksjefond
   const tilTrygt = !!(mal && mal.naa && mal.ny < mal.naa.k);
-  if (pool > 0) {
-    let to = !tilTrygt && mal && mal.kurv && mal.fond && keys.includes(mal.fond) ? keys.map(k => k === mal.fond ? 1 : 0) : tilTrygt ? keys.map(k => k === "_KONTO" ? Math.max(tgt.get(k) || 0, 1e-6) : D.A.get(k).t === "rente" ? (tgt.get(k) || 0) : 0) : keys.map((k, i) => (k !== "_KONTO" && ["fond", "rente"].includes(D.A.get(k).t) ? (tgt.get(k) || 0) : 0));
+  // «Bare aksjer»: rekker ikke beløpet til alle, kjøpes hele aksjer i dem som mangler mest. Bare det som ikke rekker til én aksje, blir til overs.
+  let ikkeAlle = false; const bareAksjer = !!(mal.kurv && !mal.fond && !tilTrygt);
+  const samle = bareAksjer || !!(mal.kurv && mal.fond && !tilTrygt);   // aksjedelen samles til hele aksjer
+  if (samle && pool > 0) {
+    for (let n = 0; n < 500; n++) {
+      let best = -1, bm = -Infinity; keys.forEach((k, i) => { const px = pxOf(k); if (!(px > 0) || ute(k) || px > pool + 1e-9 || ((have.get(k) || 0) + buy[i] + px) / T > AKSJE_MAKS) return; const m = (tgt.get(k) || 0) * T - (have.get(k) || 0) - buy[i]; if (m > bm) { bm = m; best = i; } });
+      if (best < 0) break; const px = pxOf(keys[best]); buy[best] += px; pool -= px;
+    }
+    // Holder ikke kjøpene helt til målet, brukes litt av det som skulle på sparekontoen (utover bufferen) til en aksje til
+    if (bareAksjer && !fraKonto) { const ik = keys.indexOf("_KONTO"), risk = () => { const m = new Map(); keys.forEach((k, i) => { const v = (have.get(k) || 0) + buy[i]; if (k !== "_KONTO" && v > 0) m.set(k, v); }); return omRt(m, cash + buy[ik] + pool).k; };
+      for (let n = 0; n < 60 && buy[ik] + pool > forst && risk() < mal.ny; n++) {
+        let best = -1, bm = Infinity; keys.forEach((k, i) => { const px = pxOf(k); if (!(px > 0) || ute(k) || px > buy[ik] - forst + pool || ((have.get(k) || 0) + buy[i] + px) / T > AKSJE_MAKS) return; const v = (have.get(k) || 0) + buy[i]; if (v < bm) { bm = v; best = i; } });
+        if (best < 0) break; const px = pxOf(keys[best]); buy[best] += px; const p = Math.min(pool, px); pool -= p; buy[ik] -= px - p;
+      } }
+    ikkeAlle = mal.aksjer.some(id => !ute(id) && !(buy[keys.indexOf(id)] >= 1)); moved = []; brokRest = pool;
+  }
+  // Flytter du fra sparekontoen til bare aksjer, blir resten stående der i stedet for å flyttes fram og tilbake
+  let tatt = cBruk; const igjen = fraKonto && pool > 0 && (bareAksjer || !keys.some(k => k !== "_KONTO" && ["fond", "rente"].includes(D.A.get(k).t) && (tgt.get(k) || 0) > 0 && !ute(k)));
+  if (igjen) { tatt = cBruk - pool; have.set("_KONTO", cash - tatt); }
+  if (pool > 0 && !igjen) {
+    let to = bareAksjer ? keys.map(k => k === "_KONTO" ? 1 : 0) : !tilTrygt && mal && mal.kurv && mal.fond && keys.includes(mal.fond) ? keys.map(k => k === mal.fond ? 1 : 0) : tilTrygt ? keys.map(k => k === "_KONTO" ? Math.max(tgt.get(k) || 0, 1e-6) : D.A.get(k).t === "rente" ? (tgt.get(k) || 0) : 0) : keys.map((k, i) => (k !== "_KONTO" && ["fond", "rente"].includes(D.A.get(k).t) ? (tgt.get(k) || 0) : 0));
     if (!to.some(x => x > 0)) to = keys.map(k => (k === "_KONTO" ? 1 : 0));
     const st = to.reduce((a, b) => a + b, 0); keys.forEach((k, i) => { buy[i] += pool * to[i] / st; });
   }
   // Fond- og sparekontorader på noen få kroner er bare støy. Aksjerader rør vi ikke: én billig aksje kan koste under 50 kr.
-  { const stor = buy.indexOf(Math.max(...buy)); keys.forEach((k, i) => { const a = k === "_KONTO" ? null : D.A.get(k); if (i !== stor && buy[i] > 0 && buy[i] < 50 && !(a && a.t === "aksje")) { buy[stor] += buy[i]; buy[i] = 0; } }); }
+  { let stor = -1; keys.forEach((k, i) => { const a = k === "_KONTO" ? null : D.A.get(k); if (!(a && a.t === "aksje") && buy[i] > 0 && (stor < 0 || buy[i] > buy[stor])) stor = i; }); if (stor >= 0) keys.forEach((k, i) => { const a = k === "_KONTO" ? null : D.A.get(k); if (i !== stor && buy[i] > 0 && buy[i] < 50 && !(a && a.t === "aksje")) { buy[stor] += buy[i]; buy[i] = 0; } }); }
+  // Flytter du fra sparekontoen, vises bare det som faktisk går ut derfra
+  { const ik = keys.indexOf("_KONTO"); if (fraKonto && ik >= 0 && buy[ik] > 0) { tatt -= buy[ik]; buy[ik] = 0; have.set("_KONTO", cash - tatt); } }
   const off = (val, tot) => tot > 0 ? keys.reduce((s, k, i) => s + Math.abs(val(k, i) / tot - (tgt.get(k) || 0)), 0) / 2 : 1;
   const before = off(k => have0.get(k) || 0, total), after = off((k, i) => (have.get(k) || 0) + buy[i], T);
-  // Hvor lenge det tar med bare nye penger: totalen må vokse til ingen del er over målet (uten at verdiene endrer seg)
+  // Hvor lenge det tar med bare nye penger, uten at verdiene endrer seg
   let mndIgjen = 0;
-  if (!fraKonto) { let Tst = total; for (const k of keys) { const g = tgt.get(k) || 0; if (g > 1e-6) Tst = Math.max(Tst, (have0.get(k) || 0) / g); } mndIgjen = Math.ceil(Math.max(0, Tst - total) / c - 1e-9); }
-  if (!fraKonto && mal && mal.kurv && c > 0) mndIgjen = Math.ceil(Math.round((mal.X + mal.Xc) / 100) * 100 / c - 1e-9);   // bare nye penger: hele beløpet i kortet delt på månedsbeløpet
+  let mndF = 0; if (!fraKonto && (mal.kurv || mal.opp) && mal.F >= 100 && mal.N >= 100) mndF = maanedSim(mal, rowsIn, cash, total, c, 120, true, mal.F).risk;
+  let mndTak = 0; if (!fraKonto && !mal.kurv && !mal.hold) { const s = maanedSim(mal, rowsIn, cash, total, c); mndTak = mal.kapp && mal.kapp.length ? s.tak : 0; mndIgjen = mal.ny === mal.naa.k ? mndTak : s.risk; }
+  const fraSp = !!(mal.kurv || mal.opp) && mal.F >= 100;
+  if (!fraKonto && mal.kurv) { const n = kurvNye(mal, rowsIn, cash, total); const likt = n == null ? Infinity : Math.ceil(n / c - 1e-9), spilt = maanedSim(mal, rowsIn, cash, total, c, 120, true).risk;
+    mndIgjen = mal.ny < mal.naa.k && spilt < Infinity ? spilt : Math.min(spilt, Math.ceil((mal.fond ? 1.1 : 1) * likt)); }   // listen spilt måned for måned treffer best, men er for treg når aksjer når taket og siden velger nye underveis
+  // Planen spilt med nytt valg hver måned er det nærmeste vi kommer det som faktisk skjer
+  let spP = null, spF = null;
+  if (!fraKonto && mal.kurv) { spP = spillPlan(mal, rowsIn, cash, total, c); if (isFinite(spP.mnd) && spP.mnd > 0) mndIgjen = spP.mnd > SPILL_MND ? Math.min(spP.mnd, mndIgjen) : spP.mnd;
+    if (mal.F >= 100 && mal.N >= 100) { spF = spillPlan(mal, rowsIn, cash, total, c, mal.F); if (isFinite(spF.mnd)) mndF = Math.max(1, spF.mnd > SPILL_MND && mndF > 0 ? Math.min(spF.mnd, mndF) : spF.mnd); } }
+  // Risikotallet etter kjøpene i listen, så siden ikke sier «i mål» for tidlig
+  const etter = (() => { if (mal.hold) return 0; const m = new Map(); keys.forEach((k, i) => { const v = (have.get(k) || 0) + buy[i]; if (k !== "_KONTO" && v > 0) m.set(k, v); }); return omRt(m, (have.get("_KONTO") || 0) + Math.max(0, buy[keys.indexOf("_KONTO")])).k; })();
+  // Beløpene i kortet følger listen måned for måned, så beløp og tid alltid passer sammen
+  if (!fraKonto && (mal.kurv || mal.opp) && mal.N >= 100) {
+    const med = mal.F >= 100, naa1 = etter === mal.ny && mal.ny !== mal.naa.k, md = naa1 ? 1 : med && mndF > 0 && isFinite(mndF) && mndF <= mndIgjen ? mndF : mndIgjen;
+    if (md > 0 && md <= 120 && !(mal.N <= c * md * 1.02 && mal.N > c * (md - 1)) || naa1 && med) {
+      const F = med && !naa1 && md === mndF ? mal.F : 0;
+      const s = naa1 ? keys.reduce((o, k, i) => { const x = Math.max(0, buy[i]); if (k === "_KONTO") o.konto += x; else if (D.A.get(k).t === "aksje") o.aksjer += x; else o.fond += x; return o; }, { konto: 0, fond: 0, aksjer: 0 }) : F && spF && spF.mnd === md && spF.bilde ? spF.bilde : !F && spP && spP.mnd === md && spP.bilde ? spP.bilde : maanedSim(mal, rowsIn, cash, total, c, md, true, F).bilde;
+      Object.assign(mal, { X: s.fond + s.aksjer, Xc: Math.max(0, s.konto), F, N: c * md, Tmal: total + c * md, planFond: s.fond, bareKonto: s.fond + s.aksjer < 100, plan: true });
+    }
+  }
   const name = k => k === "_KONTO" ? "Sparekonto" : nm(k);
   const order = keys.map((k, i) => i).filter(i => buy[i] >= 1).sort((x, y) => forst > 0 && keys[x] === "_KONTO" ? -1 : forst > 0 && keys[y] === "_KONTO" ? 1 : buy[y] - buy[x]);
-  const ingenFond = rowsIn.size === 0;
-  let h = '<p class="hero-sub">' + (mal.hold ? "Målet er å holde risiko " + mal.ny + ": nye penger fordeles omtrent som det du har i dag. " : mal.kurv ? "Målet er risiko " + mal.ny + ": alt du eier står som før, og nye penger går til " + (mal.fond ? esc(nm(mal.fond)) + " og " : "") + "aksjene siden har valgt" + (mal.Xc >= 100 ? ", og til sparekontoen" : "") + ". " : mal.opp ? "Målet er risiko " + mal.ny + ": alt du eier står som før, og nye penger går til " + esc(nm(mal.fid)) + (mal.Xc >= 100 ? " og sparekontoen" : "") + " til fondet er rundt " + pct(mal.tgt.get(mal.fid) || 0) + " av pengene. " : ingenFond ? "Målet er risiko " + mal.ny + ". Du eier ingen fond ennå, så siden regner med et globalt indeksfond som eksempel. Vil du velge fond selv, bruk <a href=\"#plan\">Lag en plan</a>. "
-      : "Målet er risiko " + mal.ny + (mal.ny !== mal.k ? " (du valgte " + mal.k + ", men taket på enkeltaksjer senker det)" : "") + " med det du eier: " + (mal.kapp && mal.kapp.length ? "samme fond og aksjer, men " + esc(mal.kapp.map(nm).join(" og ")) + " får høyst " + pct(AKSJE_MAKS) + " og resten går til globalt indeksfond," : "samme fond og aksjer i samme forhold,") + " og minst " + pct(BUFFER) + " på sparekonto. ") +
-    (fraKonto ? "Pengene tas fra sparekontoen, så totalen er den samme. " : "") + "Du kjøper bare det som ligger under " + malet + ". Siden foreslår ikke salg, så du betaler ingen skatt på gevinst nå.</p><div class=\"buy-list\">" +
-    (fraKonto ? '<div class="buy-row"><span>Ta fra sparekontoen</span><b>' + kr(Math.round(cBruk / 10) * 10) + "</b>" + (cBruk < c ? "<small>Mer enn dette vil ta sparekontoen under målet.</small>" : "") + "</div>" : "");
+  const ingenFond = rowsIn.size === 0, fondTekst = kunFond && !mal.kunKonto && [...rowsIn.keys()].some(id => D.A.get(id).t === "aksje") ? "Du har valgt «Bare fond», så nye penger går til fond og sparekonto, ikke til aksjer. " : "";
+  const kontoKjop = !fraKonto && buy[keys.indexOf("_KONTO")] >= 1;
+  let h = '<p class="hero-sub">' + (mal.hold ? "Målet er å holde risiko " + mal.ny + ": nye penger fordeles omtrent som det du har i dag" + ". " + fondTekst + (forst > 0 ? "Sparekontoen fylles opp til " + pct(BUFFER) + " først. " : "") + (stopp.length ? "Aksjer som er over " + pct(AKSJE_MAKS) + " av pengene, får ikke mer. " : "") : mal.kurv ? "Målet er risiko " + mal.ny + ": alt du eier står som før, og nye penger går til " + (mal.fond ? esc(nm(mal.fond)) + " og " : "") + "aksjene siden har valgt" + (kontoKjop ? ", og til sparekontoen" : "") + ". " : mal.opp && !ingenFond ? "Målet er risiko " + mal.ny + ": alt du eier står som før, og nye penger går til " + esc(nm(mal.fid)) + (kontoKjop ? " og sparekontoen" : "") + " til fondet er rundt " + pct(mal.tgt.get(mal.fid) || 0) + " av pengene. " : ingenFond ? "Målet er risiko " + mal.ny + ". Du eier ingen fond ennå, så siden regner med et globalt indeksfond som eksempel" + (kontoKjop ? ", og resten på sparekonto" : "") + ". Vil du velge fond selv, bruk <a href=\"#plan\">Lag en plan</a>. "
+      : "Målet er risiko " + mal.ny + (mal.ny !== mal.k ? " (du valgte " + mal.k + ", men taket på enkeltaksjer senker det)" : "") + " med det du eier: " + (mal.kapp && mal.kapp.length ? "samme fond og aksjer, men " + esc(mal.kapp.map(nm).join(" og ")) + " får høyst " + pct(AKSJE_MAKS) + " og resten går til globalt indeksfond," : "samme fond og aksjer i samme forhold,") + " og minst " + pct(BUFFER) + " på sparekonto. " + (ett ? (mal.kunKonto ? "Beløpet er for lite til å kjøpe aksjer i alle selskapene. " : "") + "Risikoen skal ned, så nye penger går til sparekontoen. " : fondTekst)) +
+    (fraKonto ? "Pengene tas fra sparekontoen, så totalen er den samme. " : "") + (ett ? "" : "Du kjøper bare det som ligger under " + malet + ". ") + "Siden foreslår ikke salg, så du betaler ingen skatt på gevinst nå.</p><div class=\"buy-list\">" +
+    (fraKonto ? '<div class="buy-row"><span>Ta fra sparekontoen</span><b>' + kr(Math.round(tatt / 10) * 10) + "</b>" + (cBruk < c ? "<small>Mer enn dette vil ta sparekontoen under målet.</small>" : "") + "</div>" : "");
   const sumB = buy.reduce((x, y) => x + Math.max(0, y), 0), rund = sumB > 0 ? fordelKr(Math.round(sumB / 10), buy.map(b => Math.max(0, b) / sumB)).map(x => x * 10) : buy.map(() => 0);
   { const andre = order.filter(i => { const a = keys[i] === "_KONTO" ? null : D.A.get(keys[i]); return !(a && a.t === "aksje") && rund[i] > 0; }), stor = andre.length ? andre.reduce((x, y) => rund[y] > rund[x] ? y : x) : -1;
     if (stor >= 0) for (const i of order) { const a = keys[i] === "_KONTO" ? null : D.A.get(keys[i]); if (a && a.t === "aksje" && buy[i] > 0) { const d = Math.round(buy[i]) - rund[i]; if (rund[stor] - d >= 0) { rund[i] += d; rund[stor] -= d; } } } }   // aksjer i hele aksjer: vis hva de faktisk koster
   for (const i of order) {
-    if (!(rund[i] > 0)) continue;
+    if (!(rund[i] > 0) || rund[i] < 10 && c >= 100 && !(keys[i] !== "_KONTO" && D.A.get(keys[i]).t === "aksje")) continue;   // noen kroner til overs vises ikke som et kjøp
     const k = keys[i], amt = rund[i], a = k === "_KONTO" ? null : D.A.get(k);
     let sub = "";
     if (a && a.t === "aksje" && a.d && D.Nd) { const px = a.d[D.Nd - 1]; if (px > 0) { const n = Math.floor(buy[i] / px); const hele = Math.max(1, Math.round(buy[i] / px)); sub = hele + " aksje" + (hele > 1 ? "r" : "") + " à ca. " + (px < 20 ? NF2.format(px) + " kr" : kr(px)) + " (siste kurs " + dateNo(D.dager[D.Nd - 1]) + ")"; } }
@@ -2326,18 +2560,21 @@ function renderBuy(cash, rowsIn, total, mal) {
   h += "</div>";
   const nFond = keys.filter(k => k !== "_KONTO" && ["fond", "rente"].includes(D.A.get(k).t) && (tgt.get(k) || 0) > 0).length;
   const rFond = keys.some(k => k !== "_KONTO" && D.A.get(k).t === "rente" && (tgt.get(k) || 0) > 0);
-  const poolNavn = !tilTrygt && mal && mal.kurv && mal.fond && keys.includes(mal.fond) ? esc(nm(mal.fond)) : tilTrygt ? (rFond ? "sparekontoen og rentefondet" : "sparekontoen") : nFond > 1 ? "fondene" : nFond === 1 ? "fondet" : "sparekontoen";
-  if (brokRest >= 10) h += '<p class="plain-note">Aksjer kjøpes i hele aksjer. Det som ble til overs, rundt ' + kr(Math.round(brokRest / 10) * 10) + ", er lagt i " + poolNavn + " i stedet.</p>";
-  if (moved.length) h += '<p class="plain-note">' + moved.map(k => esc(nm(k))).join(", ") + (moved.length > 1 ? " fikk" : " fikk") + " for lite til én hel aksje denne måneden, så de omtrent " + kr(Math.round((pool - brokRest) / 10) * 10) + " er lagt i " + poolNavn + " i stedet. Med større beløp eller senere måneder blir det aksjer igjen.</p>";
+  const poolNavn = bareAksjer ? "sparekontoen" : !tilTrygt && mal && mal.kurv && mal.fond && keys.includes(mal.fond) ? esc(nm(mal.fond)) : tilTrygt ? (rFond ? "sparekontoen og rentefondet" : "sparekontoen") : nFond > 1 ? "fondene" : nFond === 1 ? "fondet" : "sparekontoen";
+  if (brokRest >= 1) h += '<p class="plain-note">Aksjer kjøpes i hele aksjer. Det som ble til overs, rundt ' + kr(brokRest < 10 ? brokRest : Math.round(brokRest / 10) * 10) + (igjen ? ", blir stående på sparekontoen.</p>" : ", er lagt i " + poolNavn + " i stedet.</p>");
+  if (ikkeAlle) h += '<p class="plain-note">Beløpet rekker ikke til alle aksjene denne måneden, så listen starter med dem som mangler mest. Neste måned kan det bli andre.</p>';
+  if (moved.length) h += '<p class="plain-note">' + moved.map(k => esc(nm(k))).join(", ") + (moved.length > 1 ? " fikk" : " fikk") + " for lite til én hel aksje denne måneden, så de omtrent " + kr(Math.round((pool - brokRest) / 10) * 10) + (igjen ? " blir stående på sparekontoen" : " er lagt i " + poolNavn + " i stedet") + ". Med større beløp eller senere måneder blir det aksjer igjen.</p>";
   if (mal && mal.kurv && !fraKonto && !moved.length && !(brokRest >= 10) && order.every(i => !(rund[i] > 0) || keys[i] === "_KONTO") && mal.aksjer.length && !mal.bareKonto) h += '<p class="plain-note">Denne måneden går alt til sparekontoen, så du har en buffer. Aksjene kjøpes når bufferen er fylt.</p>';
   if (mal && mal.kurv && (!(pool >= 1) || tilTrygt || (mal.fond && keys.includes(mal.fond)))) { const ogsa = order.filter(i => rund[i] > 0 && keys[i] !== "_KONTO" && keys[i] !== mal.fond && !mal.aksjer.includes(keys[i])).map(i => keys[i]); if (ogsa.length) h += '<p class="plain-note">' + ogsa.map(k => esc(nm(k))).join(", ").replace(/, ([^,]*)$/, " og $1") + " får også penger. Målet gjelder hele blandingen, også det du eier fra før, så penger utover det de nye kjøpene trenger, fordeles på alt.</p>"; }
   const extra = [...have.keys()].filter(k => k !== "_KONTO" && !tgt.has(k) && have.get(k) > 0);
   if (extra.length) h += '<p class="plain-note">Ikke med i ' + malet + ": " + extra.map(k => esc(nm(k))).join(", ") + ". Siden foreslår ikke å kjøpe mer av dette, men du trenger ikke selge.</p>";
+  if (!fraKonto && (mal.opp || mal.kurv) && !mal.bareKonto && mal.Xc >= 100 && !(rund[keys.indexOf("_KONTO")] > 0)) h += '<p class="plain-note">Sparekontoen får ikke noe denne måneden, for den er over ' + pct(BUFFER) + " av pengene. Den fylles på når den kommer under.</p>";
   const anslag = !fraKonto && after >= 0.01;
-  h += '<p class="plain-note">' + (before < 0.01 ? "Du er i praksis på målet" + (after < 0.01 ? ", og kjøpene holder deg der." : ". Etter disse kjøpene står <b>" + pct(after) + "</b> av pengene et annet sted enn målet sier.") : (mal && mal.kurv && !fraKonto ? "For å nå målet trenger du omtrent <b>" + kr(Math.round((mal.X + mal.Xc) / 100) * 100) + "</b> " + (mal.bareKonto ? "på sparekonto" : "i nye kjøp") + ", som i «Hva bør du gjøre videre?»." + (mal.F >= 100 && c > 0 ? (() => { const m = Math.ceil(Math.round(mal.N / 100) * 100 / c - 1e-9); return " Tar du " + kr(Math.floor(mal.F / 100) * 100) + " fra sparekontoen, slik kortet foreslår, " + (mal.N < 100 ? "kan du gjøre det med en gang." : "tar det " + (m <= 1 ? "omtrent én måned" : m > 120 ? "mer enn ti år" : "omtrent " + fmtMonths(m * 52 / 12)) + "."); })() : "") : "Hvor langt unna målet du er: <b>" + pct(before) + "</b> av pengene, omtrent " + kr(Math.round(before * total / 100) * 100) + ", står et annet sted enn målet sier. Etter disse kjøpene står <b>" + pct(after) + "</b> et annet sted.")) + (fraKonto ? "" : after < 0.01 ? "" : mndIgjen <= 1 ? " Etter denne måneden er du omtrent i mål." : mndIgjen <= 120 ? " Med " + kr(c) + " i måneden og bare nye penger tar det omtrent " + fmtMonths(mndIgjen * 52 / 12) + " å komme helt dit, uten å regne med at verdiene endrer seg." : " Med bare nye penger tar det mer enn ti år å komme helt dit. Vil du dit raskere, " + (mal && mal.kurv && mal.F >= 100 && c > 0 && Math.ceil(Math.round(mal.N / 100) * 100 / c - 1e-9) <= 120 ? "ta fra sparekontoen eller selg noe." : "må du selge noe.")) + "</p>";
+  h += '<p class="plain-note">' + (before < 0.01 && mal.naa.k === mal.ny ? "Du er i praksis på målet" + (after < 0.01 ? ", og kjøpene holder deg der." : mal.hold ? "." : ". Etter disse kjøpene står <b>" + pct(after) + "</b> av pengene et annet sted enn målet sier.") : ((mal.kurv || mal.opp) && !fraKonto ? "For å nå målet trenger du omtrent <b>" + kr(kjopKr(mal) + Math.round(mal.Xc / 100) * 100) + "</b> " + (mal.bareKonto ? "på sparekonto" : "i nye kjøp") + ", som i «Hva bør du gjøre videre?»." + (mal.F >= 100 && c > 0 ? (() => { const m0 = mndF > 0 && isFinite(mndF) ? mndF : Math.ceil(Math.round(mal.N / 100) * 100 / c - 1e-9), m = etter === mal.ny && mal.ny !== mal.naa.k ? Math.min(1, m0) : mndIgjen > 0 ? Math.min(mndIgjen, m0) : m0; return " Tar du " + kr(Math.floor(mal.F / 100) * 100) + " fra sparekontoen, slik kortet foreslår, " + (Math.round(mal.N / 100) * 100 < 100 ? "kan du gjøre det med en gang." : "tar det " + (m <= 1 ? "omtrent én måned" : m > 120 ? "mer enn ti år" : "omtrent " + tidTekst(m, mal.kurv)) + "."); })() : "") : "Hvor langt unna målet du er: <b>" + pct(before) + "</b> av pengene, omtrent " + kr(Math.round(before * total / 100) * 100) + ", står et annet sted enn målet sier. Etter disse kjøpene står <b>" + pct(after) + "</b> et annet sted.")) + (mal.hold ? "" : etter === mal.ny && mal.ny !== mal.naa.k ? " Etter kjøpene denne måneden er du på risiko " + mal.ny + "." : fraKonto ? "" : after < 0.01 && !(mal.opp || mal.kurv) ? "" : mndIgjen <= 0 ? "" : mndIgjen <= 1 ? " Etter denne måneden er du nesten der." : mndIgjen <= 120 ? " Med " + kr(c) + " i måneden og bare nye penger" + (fraSp ? " (sparekontoen står som i dag og holder risikoen nede)" : "") + " tar det omtrent " + tidTekst(mndIgjen, mal.kurv) + (mal.ny !== mal.naa.k ? " å komme til risiko " + mal.ny : " til " + mal.kapp.map(id => esc(nm(id))).join(" og ") + " er under " + pct(AKSJE_MAKS) + " av pengene") + ", uten å regne med at verdiene endrer seg." : " Med bare nye penger tar det mer enn ti år. Vil du dit raskere, " + (fraSp && Math.ceil(Math.round(mal.N / 100) * 100 / c - 1e-9) <= 120 ? "ta fra sparekontoen, sett inn mer eller selg noe." : "må du sette inn mer eller selge noe.")) +
+(mndTak > 1 && mal.ny !== mal.naa.k ? " " + mal.kapp.map(id => esc(nm(id))).join(" og ") + " kommer under " + pct(AKSJE_MAKS) + " av pengene etter " + (mndTak > 120 ? "mer enn ti år" : "omtrent " + tidTekst(mndTak)) + "." : "") + "</p>";
   el.innerHTML = h;
   const defV = def.map((d, i) => keys[i] === "_KONTO" ? d + forst : d), anslagVist = typeof anslag !== "undefined" && anslag;
-  return { keys, tgt, have: have0, T, c: cBruk, total, def: defV, sd: sd + forst, forst, buy, pool, name, stopp, fraKonto, iMal: before < 0.01, ingenFond, anslagVist, rund };
+  return { keys, tgt, have: have0, T, c: tatt, total, def: defV, sd: sd + forst, forst, buy, pool, name, stopp, fraKonto, iMal: before < 0.01 && mal.naa.k === mal.ny, ingenFond, anslagVist, rund, igjen, poolNavn, reserve: reserve && rund[keys.indexOf("GLOBAL")] > 0, etter, kanFaa: id => !ute(id), ett: ett ? mott : null, mnd: mndIgjen, mndF, naadd: !fraKonto && etter === mal.ny && mal.ny !== mal.naa.k };
 }
 
 /* ---------- Sparemål med det du eier ---------- */
@@ -2362,7 +2599,7 @@ function maalKjop(k, ids, amounts, cash, total, naa) {
   let v = new Map();
   if (m.opp || m.kurv) { if (m.opp) v.set(m.fid, m.X); else for (const [id, x] of m.w) v.set(id, m.X * x); if (m.Xc > 0) v.set("_KONTO", m.Xc); }
   // Over år følger nye penger målet, men ingenting som allerede er over målet (som aksjer over taket) får mer
-  else { const have = new Map([["_KONTO", cash]]); ids.forEach((id, i) => have.set(id, (have.get(id) || 0) + amounts[i])); for (const [id, g] of m.tgt) if (g > 1e-6 && (have.get(id) || 0) <= g * total + 1) v.set(id, g); }
+  else { const have = new Map([["_KONTO", cash]]); ids.forEach((id, i) => have.set(id, (have.get(id) || 0) + amounts[i])); for (const [id, g] of m.tgt) if (g > 1e-6 && !(bareFond(m) && id !== "_KONTO" && D.A.get(id).t === "aksje") && (have.get(id) || 0) <= g * total + 1) v.set(id, g); }
   let s = [...v.values()].reduce((a, b) => a + b, 0); if (s < 1) { v = new Map(m.tgt); s = 1; }
   for (const [id, x] of v) v.set(id, x / s);
   return v;
@@ -2391,7 +2628,7 @@ function omHandler(fra, til) {
 // Vei 1: selg alt som ikke passer, og kjøp en ny blanding med riktig andel på sparekonto
 function omAlt(k, fra, cash, total, ned, type) {
   type = type || kjopType(); const aMax = 1 - BUFFER, tv = omTv(k, ned);
-  const kurver = type === "fond" ? [{ w: new Map([["GLOBAL", 1]]), fond: "GLOBAL" }] : [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5].map(tr => lagKurv(type, k >= 5, k, [], [], tr));
+  const kurver = type === "fond" ? [{ w: new Map([["GLOBAL", 1]]), fond: "GLOBAL" }] : [...(k < 5 ? [lagKurv(type, false, k, [], [], 1)] : []), ...(k >= 3 ? [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5].map(tr => lagKurv(type, true, k, [], [], tr)) : [])];   // først de roligste, så mer svingende, slik kortet også gjør
   for (const kv of kurver) { const w = kv.w;
     const rt = a => omRt(new Map([...w].map(([id, x]) => [id, x * a * total])), (1 - a) * total);
     if (rt(aMax).k < k) continue;
@@ -2450,7 +2687,8 @@ function renderOmlegg(ids, amounts, cash, total, naa) {
   if (alt && !(litt && like(alt, litt))) veier.push({ navn: fra.size ? "Legg om til en ny blanding" : "Kjøp en ny blanding", v: alt, tekst: (fra.size ? "Du selger det som ikke passer, og kjøper nytt. " : "") + "Ny blanding: <b>" + pct(1 - alt.a) + "</b> på sparekonto og <b>" + pct(alt.a) + "</b> i " + (kjopType() === "fond" ? esc(nm("GLOBAL")) : kjopType() === "aksje" ? "aksjer siden velger" : esc(nm(alt.fond || "GLOBAL")) + " og aksjer siden velger") + "." });
   let h = "";
   if (!prisKjent) h += '<p class="hint">Skriv inn hva banken tar per handel over, så regner siden ut kostnaden. Står feltene tomme, regnes handlene som gratis.</p>';
-  if (!veier.length) h += "<p><b>Det går ikke:</b> risiko " + k + " kan du ikke nå med «" + KJOP_TYPER[kjopType()] + "», selv om du legger om alt. Velg et annet tall eller en annen kjøpstype over.</p>";
+  if (!veier.length && naaBar(ids, amounts, cash, total, naa).has(k)) h += "<p>Siden fant ingen ny blanding som gir risiko " + k + " med en gang. Du kommer dit uten å selge, slik rådet over viser.</p>";
+  else if (!veier.length) h += "<p><b>Det går ikke:</b> risiko " + k + " kan du ikke nå med «" + KJOP_TYPER[kjopType()] + "», selv om du legger om alt. Velg et annet tall eller en annen kjøpstype over.</p>";
   const kost = veier.map(x => omKost(x.v.handler, gevAndel));
   veier.forEach((x, i) => {
     const c = kost[i], hl = x.v.handler;
@@ -2507,7 +2745,7 @@ const BANKER = [
   { n: "Eika-bankene (lokale sparebanker)", app: "appen til den lokale banken din", ord: "«Sparing» eller «Fond»", merk: "Mange lokale sparebanker er med i Eika og har like apper." },
   { n: "Storebrand", app: "Storebrand-appen eller «Min side» på nettsiden", ord: "«Sparing» eller «Fond»", merk: "Storebrand har også pensjon. Pensjon fra jobben kan du la være, den kan du ikke ta ut før du blir pensjonist." },
   { n: "KLP", app: "«Min side» hos KLP", ord: "«Fond» eller «Sparing»", merk: "KLP har også pensjon. Pensjon fra jobben kan du la være." },
-  { n: "Nordnet", app: "Nordnet-appen", ord: "kontoene dine på forsiden", merk: "Her kan siden hente alt fra en fil. Last ned transaksjonene som CSV (eller PDF) og bruk «Velg filer» under «Hent fra filer».", fil: true },
+  { n: "Nordnet", app: "Nordnet-appen", ord: "kontoene dine på forsiden", merk: "Her kan siden hente alt fra en fil. Last ned transaksjonene som CSV (eller PDF) og bruk «Velg filer» under «Hent fra en fil».", fil: true },
   { n: "Kron", app: "Kron-appen", ord: "oversikten over fondene dine" },
   { n: "SKAGEN", app: "«Min side» hos SKAGEN", ord: "oversikten over fondene dine" },
   { n: "ODIN", app: "«Min side» hos ODIN", ord: "oversikten over fondene dine" },
@@ -2531,23 +2769,69 @@ function bankSvar(i) {
 const HJ_TEMA = {
   start: { h: "Hei! Hva lurer du på? Trykk på et av valgene, eller skriv spørsmålet ditt nederst.", v: [["Hvor ser jeg hva jeg eier?", "t:finn"], ["Jeg finner ikke fondet mitt", "t:fond"], ["Hvordan fyller jeg ut siden?", "t:skjema"], ["Hva betyr resultatet?", "t:resultat"], ["Kan jeg hente fra en fil?", "t:fil"], ["Hva koster det å selge?", "t:selge"], ["Hva betyr ordene?", "t:ord"], ["Er tallene mine trygge?", "t:trygt"]] },
   finn: { h: "Hvilken bank har du fondene eller aksjene i? Har du flere, ta én om gangen.", bank: true },
+  senke: { h: "<p>Velg et lavere tall under «Hva bør du gjøre videre?». Da ser du hva nye penger bør gå til.</p><p>Med «Bare fond» går alt nytt til sparekontoen til du er der. Med de to andre valgene kan noe også gå til rolige aksjer eller rentefond.</p><p>Vil du ned med en gang, må du selge noe. «Vil du heller endre alt nå?» viser hva det koster.</p>", v: [["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"], ["Hva koster det å selge?", "t:selge"]] },
+  oke: { h: "<p>Velg et høyere tall under «Hva bør du gjøre videre?». Da ser du hva du kan kjøpe, for hvor mye og omtrent hvor lang tid det tar.</p><p>Med høyere risiko går verdien mer opp og ned, og du kan tape mer i dårlige år. Ha 1–3 månedslønner i buffer først.</p>", v: [["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"], ["Hva betyr risikotallet?", "t:resultat"]] },
+  leke: { h: "<p>Lekepenger er liksompenger. Du kan prøve å kjøpe og selge fond og aksjer med ekte kurser, uten å bruke egne penger.</p><p>Trykk på «Lekepenger» i menyen øverst. Du kan starte i dag, eller på en dato bakover i tid.</p>", v: [["Kan jeg tape penger?", "t:tape"]] },
+  plan: { h: "<p>Trykk på «Lag en plan» i menyen øverst. Der skriver du hvor mye du vil tjene i året, hvor mye du sparer og hvor lenge. Siden viser hvordan pengene kan fordeles, og hvor mye det kunne falt.</p><p>Har du fond eller aksjer allerede, passer «Sjekk det du eier» bedre.</p>", v: [["Hvordan fyller jeg ut siden?", "t:skjema"]] },
+  ingenaksjer: { h: "<p>Det kan være flere grunner til at listen ikke har aksjer, eller bare har sparekonto:</p><ul><li>Du har valgt «Bare fond».</li><li>Beløpet i måneden er for lite til å kjøpe aksjer i flere selskaper.</li><li>Sparekontoen er under 10 % og fylles først.</li><li>Risikoen skal ned, og da går nye penger til sparekontoen.</li><li>Du er allerede på risikoen du har valgt.</li></ul>", v: [["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"]] },
+  antall: { h: "<p>Ett bredt indeksfond holder for mange, for det eier allerede mange selskaper.</p><p>Kjøper du enkeltaksjer, sprer flere selskaper i ulike bransjer risikoen. Siden foreslår fem til sju og høyst 15 % av pengene i hver.</p>", v: [["Hva er et fond?", "t:ord"], ["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"]] },
+  gratis: { h: "<p>Det koster ikke noe å bruke siden, og du trenger ingen konto. Banken kan ta betalt når du kjøper og selger.</p>", v: [["Hva koster det å selge?", "t:selge"]] },
+  dele: { h: "<p>Trykk på «Hjem» i menyen øverst. Under «Del siden med andre» kopierer du adressen og sender den til den du vil. Tallene dine blir ikke med.</p><p>Vil du vise noen planen din, bruker du «Del planen» nederst under «Lag en plan».</p>", v: [["Hvor lagres tallene mine?", "t:trygt"]] },
+  kjope: { h: "<p>Du kjøper fond og aksjer i nettbanken eller appen til banken din, ikke her. Siden regner bare ut hva du kan kjøpe for å komme til risikoen du vil ha.</p><p>Banken kan ta kurtasje når du handler aksjer. Hva det koster, står i prislisten til banken.</p>", v: [["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"], ["Er dette råd?", "t:raad"]] },
+  slette: { h: "<p>Gå til «Sjekk det du eier». Har du lagt inn tall, trykker du «Endre eller legg til» først. Så trykker du «Tøm alt».</p><p>Lekepengene sletter du med «Slett porteføljen» nederst på den siden.</p>", v: [["Hvor lagres tallene mine?", "t:trygt"]] },
+  kurs: { h: "<p>Kursene oppdateres på kvelden etter børsdager. Har du siden åpen, laster du den på nytt for å få de nyeste.</p><p>I helger og på helligdager er børsen stengt, så da kommer det ingen nye.</p>", v: [["Hva betyr resultatet?", "t:resultat"]] },
+  renter: { h: "<p>Det vet ikke denne siden. Bankene endrer rentene ofte. Finansportalen fra Forbrukerrådet sammenligner sparekontoer i norske banker.</p>", v: [] },
+  konto: { h: "<p>En sparekonto er en vanlig konto i banken der du får rente. Verdien svinger ikke, og du kan ta ut pengene når du trenger dem. På denne siden er den det tryggeste stedet for pengene.</p>", v: [["Hva er en buffer?", "t:buffer"]] },
+  utseende: { h: "<p>Siden følger innstillingen på mobilen eller PC-en din. Bytter du til lys eller mørk modus der, bytter siden også. Det finnes ingen egen knapp på siden.</p>", v: [] },
+  tape: { h: "<p>Verdien av fond og aksjer kan falle, og du kan få igjen mindre enn du satte inn. Én enkelt aksje kan falle mye mer enn et bredt fond.</p><p>På denne siden bruker du ingen penger. Den regner bare, og du kjøper og selger selv i banken din.</p>", v: [["Hva er en buffer?", "t:buffer"], ["Hva betyr risikotallet?", "t:resultat"]] },
+  raad: { h: "<p>Nei, dette er ikke personlig rådgivning. Siden regner ut fra tallene du skriver, risikoen du velger og kurser fra før. Den vet ikke hva du tjener, skylder eller trenger pengene til.</p><p>Er du usikker, kan du snakke med en rådgiver i banken før du kjøper eller selger.</p>", v: [["Kan jeg tape penger?", "t:tape"]] },
+  maal: { h: "<p>Under «Har du et sparemål?» skriver du beløpet du vil ha og når. Da ser du hvor mye du må spare i måneden med risikoen du har valgt.</p><p>Det er et regneeksempel, ikke et løfte.</p>", v: [["Vis meg sparemålet", "vis:#h-maal-d"]] },
+  flytte: { h: "<p>Under «Hva du kan kjøpe denne måneden» velger du «Flytt fra sparekontoen» og skriver beløpet. Da ser du hva du kan kjøpe for det.</p><p>Siden lar alltid minst 10 % av pengene bli stående på sparekontoen. Ha også 1–3 månedslønner i buffer.</p>", v: [["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"]] },
+  tid: { h: "<p>Under «Hva bør du gjøre videre?» velger du risikoen du vil ha og skriver hvor mye du setter inn i måneden. Da ser du omtrent hvor lang tid det tar.</p><p>Tiden er et anslag. Siden regner med at verdiene ikke endrer seg underveis, og det gjør de alltid. Derfor vises lang tid som et spenn, for eksempel «1–3 år». Med aksjer vises det fra fire måneder, fordi du må kjøpe hele aksjer.</p><p>Har du et beløp du vil nå, bruker du «Har du et sparemål?» på samme sted.</p>", v: [["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"], ["Hva betyr resultatet?", "t:resultat"]] },
   fond: { h: "Siden har ikke hvert eneste fond med navn. Den regner fond etter hva de eier, med et bredt indeksfond som ligner. Skriv navnet på fondet ditt, så ser du hva det regnes som:<div class=\"hj-sok\"><label class=\"vh\" for=\"hj-fondsok\">Navnet på fondet</label><input id=\"hj-fondsok\" type=\"search\" autocomplete=\"off\" placeholder=\"For eksempel Nordea Kapital\"><div id=\"hj-fondsvar\" role=\"status\"></div></div><p class=\"hint\">Er det et kombinasjonsfond (både aksjer og renter), del beløpet: aksjedelen som «Globalt indeksfond» og resten som «Rentefond».</p>", v: [["Legg inn steg for steg", "steg"], ["Hvor ser jeg hva jeg eier?", "t:finn"]] },
-  skjema: { h: "<ol class=\"steg\"><li>Skriv hvor mye du har på <b>sparekonto</b>.</li><li>Trykk «+ Velg fond og aksjer», søk opp det du eier og huk av.</li><li>Skriv <b>hva hvert fond og hver aksje er verdt nå</b>.</li><li>Les resultatet til høyre (på mobil: lenger ned).</li></ol><p>Vil du heller at siden spør om én ting om gangen? Velg «Legg inn steg for steg».</p>", v: [["Legg inn steg for steg", "steg"], ["Vis meg sparekonto-feltet", "vis:#hold-cash"], ["Hvor ser jeg hva jeg eier?", "t:finn"]] },
+  skjema: { h: "<ol class=\"steg\"><li>Velg «Skriv inn selv» under Sjekk det du eier.</li><li>Skriv hvor mye du har på <b>sparekonto</b>.</li><li>Trykk «+ Velg fond og aksjer», søk opp det du eier og huk av.</li><li>Skriv <b>hva hvert fond og hver aksje er verdt nå</b>.</li><li>Les resultatet til høyre (på mobil: lenger ned).</li></ol><p>Vil du heller at siden spør om én ting om gangen? Velg «Legg inn steg for steg».</p>", v: [["Legg inn steg for steg", "steg"], ["Vis meg sparekonto-feltet", "vis:#hold-cash"], ["Hvor ser jeg hva jeg eier?", "t:finn"]] },
   resultat: { h: "<p><b>Risikotallet (1 til 7)</b> sier hvor mye verdien går opp og ned. 1 er sparekonto, 4 er et globalt indeksfond, 6 er ofte én enkelt aksje.</p><p><b>Svingning</b> er hvor mye verdien typisk går opp og ned i løpet av et år. Er den 15 %, kan 100 000 kr fort bli 85 000 kr eller 115 000 kr.</p><p><b>Avkastning i snitt per år</b> er et regneeksempel ut fra historien, ikke et løfte.</p><p><b>Hva bør du gjøre videre?</b> Velg risikotallet du vil ha. Siden sier hva du kan kjøpe for nye penger, uten å selge noe.</p><p><b>Sparemål:</b> skriv hvor mye du vil ha og når, så regner siden ut hvor mye du må spare i måneden.</p>", v: [["Vis meg «Hva bør du gjøre videre?»", "vis:#h-neste"], ["Er det farlig med høyt tall?", "t:risiko"]] },
   risiko: { h: "Nei, høyt tall er ikke farlig i seg selv, men verdien kan falle mye underveis. Trenger du pengene om få år, bør tallet være lavt. Skal pengene stå i mange år, tåler de oftere et høyere tall. Siden gir regning, ikke personlig rådgivning.", v: [["Hva betyr resultatet?", "t:resultat"]] },
   fil: { h: "Har du konto hos Nordnet, kan siden lese transaksjonsfilen (CSV eller PDF). Da fyller den ut alt selv. Har du en annen bank, kan siden prøve å lese en PDF- eller CSV-fil med oversikten over det du eier, for eksempel årsoppgaven. Du kan også kopiere oversikten i nettbanken og lime den inn, eller skrive inn det du eier steg for steg.", v: [["Vis meg «Velg filer»", "fil"], ["Lim inn fra nettbanken", "vis:#lim-tekst"], ["Legg inn steg for steg", "steg"]] },
   selge: { h: "<p><b>Vil du endre risikoen med en gang</b>, må du selge noe. Under «Hva bør du gjøre videre?» finner du «Vil du heller endre alt nå?». Der skriver du hva banken tar per handel (kurtasje), og siden regner ut hva det koster.</p><p><b>Kurtasje</b> er det banken tar hver gang du kjøper eller selger en aksje. Det står i prislisten til banken. Fond i nettbanken koster ofte 0 kr.</p><p><b>Skatt:</b> Selger du med gevinst utenfor aksjesparekonto (ASK), betaler du 37,84 % skatt av gevinsten. På ASK betaler du ikke skatt før du tar pengene ut.</p><p>Billigst er ofte å ikke selge, men la nye penger gå dit siden foreslår. Det tar bare lengre tid.</p>", v: [["Vis meg kalkulatoren", "vis:#h-om-t"], ["Hva betyr resultatet?", "t:resultat"]] },
   buffer: { h: "<p><b>Buffer</b> er penger på sparekonto som du kan bruke hvis noe uventet skjer, som en ødelagt bil eller tannlegen. Mange sier 1–3 månedslønner.</p><p>Forslagene under «Hva bør du gjøre videre?» holder alltid minst 10 % av pengene på sparekonto. Har du ikke en buffer i tillegg, bør du bygge den før du kjøper fond eller aksjer.</p>", v: [["Hva betyr resultatet?", "t:resultat"]] },
   pensjon: { h: "<p>Siden regner <b>ikke</b> på pensjonen din fra jobb eller NAV. Den regner bare på det du selv har spart på sparekonto, i fond og i aksjer.</p><p>Vil du vite hvor mye du får i pensjon, logg inn på Norsk Pensjon eller NAV.</p>", v: [["Hva betyr ordene?", "t:ord"]] },
-  ord: { h: "<p><b>Fond:</b> en pott der mange sparer sammen. Fondet kjøper mange aksjer, så du eier litt av mange selskaper.</p><p><b>Indeksfond:</b> et fond som bare kjøper alle selskapene i en liste (en indeks), for eksempel hele verden. Det er billig og sprer pengene mye.</p><p><b>Aksje:</b> en liten bit av ett selskap. Én aksje svinger mer enn et fond.</p><p><b>Aksjesparekonto (ASK):</b> en konto for aksjer og aksjefond der du ikke betaler skatt av gevinst før du tar pengene ut.</p><p><b>Pensjon:</b> siden regner ikke på pensjonen din. Den regner bare på det du selv har spart.</p>", v: [["Hvordan fyller jeg ut siden?", "t:skjema"], ["Hva betyr resultatet?", "t:resultat"]] },
+  ord: { h: "<p><b>Fond:</b> en pott der mange sparer sammen. Fondet kjøper mange aksjer, så du eier litt av mange selskaper.</p><p><b>Indeksfond:</b> et fond som bare kjøper alle selskapene i en liste (en indeks), for eksempel hele verden. Det er billig og sprer pengene mye.</p><p><b>Rentefond:</b> et fond som låner ut penger til stater og bedrifter. Det svinger mindre enn aksjer, men gir ofte mindre.</p><p><b>Aksje:</b> en liten bit av ett selskap. Én aksje svinger mer enn et fond.</p><p><b>Aksjesparekonto (ASK):</b> en konto for aksjer og aksjefond der du ikke betaler skatt av gevinst før du tar pengene ut.</p><p><b>Pensjon:</b> siden regner ikke på pensjonen din. Den regner bare på det du selv har spart.</p>", v: [["Hvordan fyller jeg ut siden?", "t:skjema"], ["Hva betyr resultatet?", "t:resultat"]] },
   trygt: { h: "Tallene dine sendes ikke noe sted. Siden regner alt i nettleseren din. Den husker dem bare på denne enheten, og bare hvis du huker av for det. Deler du adressen med andre, blir tallene dine ikke med.", v: [["Hvor ser jeg hva jeg eier?", "t:finn"]] }
 };
-const HJ_ORD = { finn: ["hvor", "finne", "finner", "ser jeg", "bank", "app", "eier", "beholdning", "verdi", "oversikt", "årsoppgave", "skattemelding"], fond: ["fond", "finner ikke", "mangler", "listen", "søk", "kombinasjon"], skjema: ["fylle", "skrive", "skriv", "legge inn", "legg inn", "skjema", "hvordan", "sparekonto", "beløp"], resultat: ["betyr", "resultat", "risikotall", "risiko", "svingning", "avkastning", "sparemål", "forstå", "tall"], fil: ["fil", "csv", "pdf", "laste", "eksport", "hente", "lim inn", "lime", "kopier", "kopiere", "årsoppgave pdf"], trygt: ["trygt", "trygg", "sikker", "personvern", "sendes", "lagres", "deler", "data"], selge: ["selge", "selg", "legge om", "kurtasje", "koster", "kostnad", "skatt", "gevinst", " ask ", "aksjesparekonto", "flytte alt", "endre alt"], ord: ["hva er et fond", "hva er fond", "hva er en aksje", "hva er aksje", "indeksfond", "hva betyr ordet", "ordene"], buffer: ["buffer", "uforutsett", "nødfond", "reserve"], pensjon: ["pensjon", "nav", "alderspensjon"] };
+const HJ_ORD = { senke: ["senke risiko", "senker jeg risiko", "senke risikoen", "lavere risiko", "mindre risiko", "ned i risiko", "for høy risiko"], flytte: ["flytt fra sparekonto", "flytte fra sparekonto", "flytter fra sparekonto", "flytte penger", "ta fra sparekonto", "bruke av sparekonto"], tid: ["hvor lang tid", "hvor lenge", "lang tid", "når når jeg", "når er jeg i mål", "hvor mange måneder", "hvor mange år"], finn: ["hvor", "finne", "finner", "ser jeg", "bank", "app", "eier", "beholdning", "verdi", "oversikt", "årsoppgave", "skattemelding"], fond: ["fond", "finner ikke", "mangler", "listen", "søk", "kombinasjon"], skjema: ["fylle", "skrive", "skriv", "legge inn", "legg inn", "skjema", "hvordan", "sparekonto", "beløp"], resultat: ["betyr", "resultat", "risikotall", "risiko", "svingning", "svinger", "avkastning", "forstå", "tall"], fil: ["fil", "csv", "pdf", "laste", "eksport", "hente", "lim inn", "lime", "kopier", "kopiere", "årsoppgave pdf"], trygt: ["trygt", "trygg", "sikker", "personvern", "sendes", "lagres", "deler", "data"], selge: ["selge", "selg", "legge om", "kurtasje", "koster", "kostnad", "skatt", "gevinst", " ask ", "aksjesparekonto", "flytte alt", "endre alt"], ord: ["hva er et fond", "hva er fond", "hva er en aksje", "hva er aksje", "indeksfond", "hva betyr ordet", "ordene"], buffer: ["buffer", "uforutsett", "nødfond", "reserve"], pensjon: ["pensjon", "nav", "alderspensjon"] };
 function hjSvar(tekst) {
-  const t = " " + String(tekst).toLowerCase().replace(/\s+/g, " ") + " ";
+  const t = " " + String(tekst).slice(0, 300).toLowerCase().replace(/\s+/g, " ") + " ";   // en svært lang tekst skal ikke fryse siden
   // Hele navnet først (Sparebanken Norge, Sparebanken Møre), så første ord når det bare finnes i én bank
   const navn = BANKER.slice(0, -1).map(x => x.n.toLowerCase().replace(/ \(.*\)/, "")), forst = navn.map(n => n.split(/[ -]/)[0]), ordet = w => new RegExp("(^|[^a-zæøå0-9])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-zæøå0-9]|$)").test(t);
   let b = navn.findIndex(n => ordet(n)); if (b < 0) b = forst.findIndex((w, i) => forst.indexOf(w) === forst.lastIndexOf(w) && w.length > 2 && ordet(w)); if (b >= 0) return "b:" + b;
+  if (/(lys|mørk)[et]* (modus|utseende|tema|bakgrunn|skjerm)|dark mode/.test(t)) return "t:utseende";
+  if (/tiden? (er |vises |står )?.*(spenn|anslag|unøyaktig)|\d ?[–-] ?\d+ (måned|år)|et spenn/.test(t)) return "t:tid";
+  if (/(best|høyest|beste|høyeste|god) (spare)?rente|(best|beste)[^.?]* sparekonto|sparekonto[^.?]* (best|beste)\b/.test(t)) return "t:renter";
+  if (/hva (er|betyr) (en |ei )?(sparekonto|bankkonto|høyrentekonto)/.test(t)) return "t:konto";
+  // Spørsmål om å gjøre noe med risikoen eller sparekontoen kan stilles på mange måter
+  if (/(flytt|overfør|\bta |\btar |bruk)[^.?]* (fra|av) [^.?]*spar/.test(t)) return "t:flytte";
+  if (/risiko/.test(t) && !/betyr/.test(t)) {
+    if (/senk|lavere|mindre|reduser|\bned\b|for høy|for stor|for mye|tryggere/.test(t)) return "t:senke";
+    if (/ øk|høyere|større|\bmer risiko|\bopp\b|for lav|for liten/.test(t)) return "t:oke";
+  }
+  if (/sparemål|nå et mål|nå målet|(mye|må jeg|bør jeg) (må jeg |bør jeg )?spare/.test(t)) return "t:maal";
+  if (/(deler|selger|lagrer|lagres|ser|får|samler) (dere|siden|du|noen|andre|banken) .*(tall|data|opplysning|info)/.test(t)) return "t:trygt";
+  if (/gratis|koster det (noe )?å bruke/.test(t)) return "t:gratis";
+  if (/\bdele(r)?\b|\bdel (siden|planen)|send(e|er)? (siden|lenken|adressen|planen)/.test(t)) return "t:dele";
+  if (/(hvor|hvordan) (kan jeg |kjøper |skal jeg )(jeg )?(kjøpe )?(aksjer?|fond)|(kan|skal|hvordan) (jeg |man )?kjøpe|koster det (noe )?å kjøpe|(mye|hva) (bør|skal|må|kan) (jeg |man )kjøpe/.test(t)) return "t:kjope";
+  if (/(ingen|ikke) (\S+ )?aksjer|(får|foreslår|kjøper) (\S+ ){0,2}bare fond/.test(t)) return "t:ingenaksjer";
+  if (/hvor mange (ulike |forskjellige )?(aksjer|selskaper|fond)/.test(t)) return "t:antall";
+  if (/lekepenge|lekeport/.test(t)) return "t:leke";
+  if (/lag(e|er)?( jeg| man)? en plan|lag en plan/.test(t)) return "t:plan";
+  if (/slett|tømme|tømmer|begynne på nytt|start(e|er)?( jeg| man)? på nytt/.test(t)) return "t:slette";
+  if (/oppdater|kurser|kursene|ferske|gamle tall/.test(t)) return "t:kurs";
+  if (/bare sparekonto/.test(t)) return "t:ingenaksjer";
+  if (/fond .*(enn|eller) aksje|aksje.* (enn|eller) fond/.test(t)) return "t:ord";
+  if (/\bfalt\b|\bfaller\b|gått ned|\btape|\btaper|miste|\bkrakk/.test(t)) return "t:tape";
+  if (/rådgiv|\bråd\b|anbefal|stole på/.test(t)) return "t:raad";
+  if (/(10|ti) ?(%|prosent)/.test(t)) return "t:buffer";
+  if (/forskjell(en)? (på|mellom)|hva er (et |en )?(rentefond|aksjefond|indeksfond|fond|aksje)/.test(t)) return "t:ord";
   let best = "", bp = 0; for (const [k, l] of Object.entries(HJ_ORD)) { const p = l.reduce((s, w) => s + (t.includes(w) ? w.length : 0), 0); if (p > bp) { best = k; bp = p; } }
   return best ? "t:" + best : "";
 }
@@ -2561,7 +2845,7 @@ function hjVis(handling) {
     hjValg(x.v); if (arg === "fond") { const i = m.querySelector("#hj-fondsok"); if (i) setTimeout(() => i.focus(), 50); }
   } else if (type === "b") { const b = BANKER[+arg]; hjMelding(bankSvar(+arg)); hjValg(b && b.fil ? [["Vis meg «Velg filer»", "fil"], ["En annen bank", "t:finn"]] : [["Lim inn fra nettbanken", "vis:#lim-tekst"], ["Legg inn steg for steg", "steg"], ["En annen bank", "t:finn"], ["Jeg finner ikke fondet mitt", "t:fond"]]); }
   else if (type === "steg") { $("#hjelp").close(); if (!$("#steg").open) stegStart(); return; }
-  else if (type === "fil" || type === "vis") { $("#hjelp").close(); if ($("#steg").open) $("#steg").close(); const sel = type === "fil" ? "#imp-velg" : arg; if (location.hash !== "#sjekk") location.hash = "#sjekk"; setTimeout(() => { const e = $(sel); if (!e) return; e.scrollIntoView({ block: "center", behavior: "smooth" }); e.classList.remove("pek"); void e.offsetWidth; e.classList.add("pek"); if (e.tagName === "INPUT" || e.tagName === "TEXTAREA") e.focus({ preventScroll: true }); }, 120); return; }
+  else if (type === "fil" || type === "vis") { $("#hjelp").close(); if ($("#steg").open) $("#steg").close(); const sel = type === "fil" ? "#imp-velg" : arg; if (location.hash !== "#sjekk") location.hash = "#sjekk"; setTimeout(() => { let e = $(sel); if (!e) return; if (e.closest("#hold-results.tom")) { e = $("#legg-valg").parentNode; $("#legg-obs").hidden = false; } { const s = e.closest("#legg-lim,#legg-fil,#legg-skriv"); if (s) leggApne(s.id.slice(5)); for (let d = e.closest("details"); d; d = d.parentNode.closest("details")) d.open = true; } e.scrollIntoView({ block: e.getBoundingClientRect().height > innerHeight * 0.4 ? "start" : "center", behavior: "smooth" }); e.classList.remove("pek"); void e.offsetWidth; e.classList.add("pek"); if (e.tagName === "INPUT" || e.tagName === "TEXTAREA") e.focus({ preventScroll: true }); }, 120); return; }
   const l = $("#hjelp-logg"); l.scrollTop = l.scrollHeight;
 }
 function hjelpApne(tema) {
@@ -2648,7 +2932,7 @@ function stegBruk() {
   const m = new Map(); for (const t of G.ting) { if (!D.A.has(t.id) || !(t.kr > 0)) continue; const r = m.get(t.id) || { id: t.id, kr: 0 }; r.kr += t.kr; if (t.fond) r.fond = [...new Set([...(r.fond || []), ...t.fond])]; m.set(t.id, r); }
   H.cash = Math.max(0, G.konto || 0); H.example = false; H.rows = [...m.values()].map(r => fondNavn({ id: r.id, kr: Math.round(r.kr) }, r)); if (!H.rows.length) H.rows = [{ id: "", kr: 0 }];
   $("#steg").close(); G = null; if (location.hash !== "#sjekk") location.hash = "#sjekk";
-  renderHoldInputs(); schedule(); setTimeout(() => { const t = $("#h-title"); if (t) { t.scrollIntoView({ block: "start", behavior: "smooth" }); t.focus({ preventScroll: true }); } }, 250);
+  leggFerdig(); renderHoldInputs(); schedule(); setTimeout(tilResultat, 250);
 }
 function hjelpBind() {
   const knapp = $("#hjelp-knapp"), bar = $("#bottombar");
@@ -2663,8 +2947,10 @@ function hjelpBind() {
   $("#hjelp-logg").addEventListener("click", e => { const b = e.target.closest("[data-hj]"); if (!b) return; hjMelding(b.textContent, true); hjVis(b.dataset.hj); });
   $("#hjelp-logg").addEventListener("input", e => { if (e.target.id === "hj-fondsok") hjFondSok(e.target.value); });
   $("#steg-start").addEventListener("click", stegStart);
+  $("#legg-valg").addEventListener("click", e => { const b = e.target.closest("[data-legg]"); if (!b) return; const m = b.dataset.legg; if (leggMate === m) { leggMate = ""; leggVis(); return; } leggApne(m); const s = $("#legg-" + m); if (matchMedia("(max-width:920px)").matches) s.scrollIntoView({ block: "start", behavior: rolig() }); s.focus({ preventScroll: true }); });
+  $("#legg-endre").addEventListener("click", () => { leggApne("skriv"); $("#legg-skriv").focus({ preventScroll: true }); if (matchMedia("(max-width:920px)").matches) $("#legg-skriv").scrollIntoView({ block: "start", behavior: rolig() }); });
   $("#hs-steg").addEventListener("click", () => { if (location.hash !== "#sjekk") location.hash = "#sjekk"; setTimeout(stegStart, 60); });
-  document.addEventListener("click", e => { const b = e.target.closest("[data-ga]"); if (!b) return; const t = $(b.dataset.ga); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); });
+  document.addEventListener("click", e => { const b = e.target.closest("[data-ga]"); if (!b) return; const t = $(b.dataset.ga); if (t && t.tagName === "DETAILS") t.open = true; if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); });
   const sb = $("#steg-body");
   sb.addEventListener("input", e => {
     if (!G) return;
@@ -2998,7 +3284,6 @@ function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400)
 function scheduleSoon() { clearTimeout(moneyTimer); moneyTimer = setTimeout(schedule, 220); }
 
 function bind() {
-  if (matchMedia("(max-width:640px)").matches) $("#h-slik").open = false;
   hjelpBind();
   // På mobil ruller logoen bort, mens fanene blir stående øverst
   const topp = () => { const t = document.querySelector(".top .tabs"), h = document.querySelector(".top"); if (t && h) h.style.setProperty("--top-skjul", -Math.max(0, Math.round(t.getBoundingClientRect().top - h.getBoundingClientRect().top)) + "px"); };
@@ -3082,7 +3367,7 @@ function bind() {
   document.addEventListener("click", e => { const b = e.target.closest("[data-kilde-bytt]"); if (!b) return; H.kilde = "konto"; H.flytt = Math.max(0, +b.dataset.kr || 0); $("#hold-mnd").value = tom(H.flytt); schedule(); setTimeout(() => $("#h-buy-title").scrollIntoView({ behavior: "smooth", block: "start" }), 60); });
   $("#hold-kilde").addEventListener("click", e => { const b = e.target.closest("[data-kilde]"); if (!b) return; H.kilde = b.dataset.kilde; $("#hold-mnd").value = ""; schedule(); });
   $("#h-steg").addEventListener("click", e => { const b = e.target.closest("[data-flytt]"); if (!b) return; H.kilde = "konto"; H.flytt = +b.dataset.flytt; $("#hold-mnd").value = tom(H.flytt); schedule(); $("#h-buy-title").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
-  $("#hold-kort").addEventListener("click", e => { if (e.target.id === "hold-kort-go") { $("#h-neste").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); $("#h-neste-t").setAttribute("tabindex", "-1"); $("#h-neste-t").focus({ preventScroll: true }); } });
+  $("#hold-kort").addEventListener("click", e => { if (e.target.id === "hold-kort-go") { leggFerdig(); $("#h-neste").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); $("#h-neste-t").setAttribute("tabindex", "-1"); $("#h-neste-t").focus({ preventScroll: true }); } });
   $("#hold-kont").addEventListener("click", e => { if (e.target.id === "hold-kont-x") { H.kont = 0; renderHoldInputs(); schedule(); } });
   $("#hold-rows").addEventListener("input", e => { const i = e.target.dataset.i; if (i == null || e.target.tagName !== "INPUT") return; H.rows[+i].kr = parseKr(e.target.value); scheduleSoon(); });
   $("#hold-rows").addEventListener("change", e => { const i = e.target.dataset.i; if (i == null || e.target.tagName !== "SELECT") return; H.rows[+i].id = e.target.value; if (!$("#hold-velg").hidden) { velg.delete(e.target.value); renderVelger(); } schedule(); });
@@ -3091,13 +3376,13 @@ function bind() {
   for (const id of ["#imp-velg", "#imp-mer"]) $(id).addEventListener("click", () => { $("#imp-fil").value = ""; $("#imp-fil").click(); });
   $("#imp-filer").addEventListener("click", e => { const b = e.target.closest("[data-fil]"); if (!b) return; const f = impByggOpp(impFiler.filter((x, i) => i !== +b.dataset.fil)); impFeil(f); (imp ? $("#imp-mer") : $("#imp-velg")).focus(); });
   $("#imp-fil").addEventListener("change", e => { if (D) impLes([...e.target.files]); });
-  $("#imp-avbryt").addEventListener("click", () => { const lim = imp && imp.lim; impLukk(); impFeil(""); $(lim ? "#lim-tekst" : "#imp-velg").focus(); });
+  $("#imp-avbryt").addEventListener("click", () => { const lim = imp && imp.lim; impLukk(); impFeil(""); leggApne(lim ? "lim" : "fil"); $(lim ? "#lim-tekst" : "#imp-velg").focus(); });
   $("#lim-les").addEventListener("click", limStart);
   $("#lim-tekst").addEventListener("paste", () => setTimeout(() => { if ($("#lim-tekst").value.trim()) limStart(); }, 0));
   $("#lim-tekst").addEventListener("input", () => { $("#lim-err").hidden = true; });
   $("#imp-bruk").addEventListener("click", () => { if (imp) impBruk(); });
   $("#imp-rader").addEventListener("input", e => { const i = e.target.dataset.kr; if (imp && i != null) { imp.rader[+i].kr = parseKr(e.target.value); imp.rader[+i].egen = true; impStatus(); } });
-  $("#imp-rader").addEventListener("change", e => { if (!imp) return; const d = e.target.dataset; if (d.med != null) imp.rader[+d.med].med = e.target.checked; else if (d.valg != null) { const x = imp.rader[+d.valg]; x.id = e.target.value; x.gjett = false; x.egen2 = D.A.has(x.id); x.sjekk = prisSjekk(x); if (x.egen2) x.fond = D.A.get(x.id).t !== "aksje"; if (!x.egen) { impVerdi(x); } renderImp(); { const n = +d.valg, s = $('#imp-rader [data-valg="' + n + '"]'); if (s) s.focus(); } } else if (e.target.id === "imp-kont") imp.medKont = e.target.checked; impStatus(); });
+  $("#imp-rader").addEventListener("change", e => { if (!imp) return; const d = e.target.dataset; if (d.med != null) imp.rader[+d.med].med = e.target.checked; else if (d.valg != null) { const x = imp.rader[+d.valg]; x.id = e.target.value; x.gjett = false; x.egen2 = D.A.has(x.id); x.sjekk = prisSjekk(x); if (x.egen2) x.fond = D.A.get(x.id).t !== "aksje"; if (!x.egen) { impVerdi(x); } renderImp(); { const n = +d.valg, s = $('#imp-rader [data-valg="' + n + '"]'); if (s) s.focus(); } } else if (e.target.id === "imp-spare") { imp.medSpare = e.target.checked; impStatus(); } else if (e.target.id === "imp-kont") imp.medKont = e.target.checked; impStatus(); });
   $("#hold-add").addEventListener("click", () => velgerApne($("#hold-velg").hidden));
   $("#hold-sok").addEventListener("input", velgerSok);
   $("#hold-fond").addEventListener("click", e => { const b = e.target.closest("[data-fond]"); if (b) fondVelg(b.dataset.fond); });
@@ -3188,7 +3473,7 @@ function bind() {
     S.muSet = "gml"; S.own = null;   // koder laget før versjon 7 har risikoprofil i stedet
     for (const k of SHARE_KEYS.concat(SHARE_AMT)) if (k in o) S[k] = o[k];
     sanitize(); syncInputs(); renderViews(); schedule();
-    shareMsg("Planen fra koden er lagt inn" + (SHARE_AMT.some(k => k in o) ? ", med beløpene." : ". Beløpene dine er ikke endret."));
+    shareMsg("Planen fra koden er lagt inn" + (SHARE_AMT.some(k => k in o) ? ", med beløpene." : ". Beløpene dine er ikke endret.") + " Trykk «Lag plan» for å se den.");
     $("#share-in").value = "";
   });
   // Kostnader
@@ -3269,7 +3554,7 @@ document.addEventListener("change", e => {
     remember = store.set(KEY_REMEMBER, "1");
     if (remember) { save(); privacyStatus("Tallene huskes på denne enheten til du sletter dem."); }
     else privacyStatus("Nettleseren din tillater ikke lagring her, så ingenting blir husket.");
-  } else { remember = false; forget(); privacyStatus("Tallene huskes ikke lenger. Det som var lagret, er slettet." + (mpWhere === "lokal" && MP ? " Min portefølje har egen lagring og står til du trykker «Slett porteføljen» eller «Slett alt fra denne enheten»." : "")); }
+  } else { remember = false; forget(); privacyStatus("Tallene huskes ikke lenger. Det som var lagret, er slettet." + (mpWhere === "lokal" && MP ? " Lekepengene fra i dag har egen lagring og står til du trykker «Slett porteføljen» eller «Slett alt fra denne enheten»." : "")); }
   document.querySelectorAll("[data-remember]").forEach(c => { c.checked = remember; });
 });
 document.addEventListener("click", e => {
@@ -3277,7 +3562,7 @@ document.addEventListener("click", e => {
     const minLokal = mpWhere === "lokal" && !!MP; forget(true); remember = false; if (minLokal && D) renderMin();
     S = copy(DEFAULTS); H = copy(EMPTY_HOLD); L = copy(LDEF); testAns = []; res = null; impLukk(); impFeil("");
     if (D) { sanitize(); syncInputs(); renderHoldInputs(); if (!$("#risktest").hidden) renderTest(); }
-    renderPrivacy(); privacyStatus("Alt er slettet fra denne enheten." + (minLokal ? " Min portefølje på denne enheten er også slettet." : "") + (mpWhere === "konto" && MP ? " Lekepengene i Claude-kontoen er ikke slettet; det gjør du med «Slett porteføljen» der." : "")); schedule();
+    renderPrivacy(); privacyStatus("Alt er slettet fra denne enheten." + (minLokal ? " Lekepengene fra i dag er også slettet." : "") + (mpWhere === "konto" && MP ? " Lekepengene i Claude-kontoen er ikke slettet; det gjør du med «Slett porteføljen» der." : "")); schedule();
     return;
   }
   const sc = e.target.closest("[data-scroll]");
@@ -3375,7 +3660,7 @@ function grunnRens() {
 function start(data) {
   if (data && data.S) { S = Object.assign(copy(DEFAULTS), "muSet" in data.S ? {} : { muSet: "gml" }, "laget" in data.S ? {} : { laget: "gml" }, data.S); if (data.H) H = data.H; if (data.L) L = Object.assign(copy(LDEF), data.L); }
   grunnRens(); bind(); renderPrivacy();
-  try { syncInputs(); route(); } catch (e) { S = copy(DEFAULTS); H = copy(EMPTY_HOLD); L = copy(LDEF); syncInputs(); route(); }   // siste utvei: start med tomme felt
+  try { if ((H.cash || 0) + (H.kont || 0) + H.rows.reduce((s, r) => s + (r && r.id && r.kr > 0 ? r.kr : 0), 0) > 0) leggLukket = true; if (H.maalKr > 0) $("#h-maal-d").open = true; syncInputs(); route(); } catch (e) { S = copy(DEFAULTS); H = copy(EMPTY_HOLD); L = copy(LDEF); syncInputs(); route(); }   // siste utvei: start med tomme felt
   fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(arr => {
     if (!okData(arr)) throw new Error("data.json har feil form");
     if (!M || !M.shiftWeights) throw new Error("gammel motor.js");
